@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>골목한바퀴 · 프로토타입</title>
+  <title>물때타이머 · 프로토타입</title>
   <link rel="stylesheet"
     href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
   <style>
@@ -166,15 +166,15 @@
     const NOW = 13 * 60, SPARE = 30;
     // x,y: 셔틀 정류장(0,0)에서의 도보 분
     const STORES = [
-      {id: 'a', name: '카페 A', cat: '카페', x: 5, y: 3, stay: 25, pay: ['알리페이', '카드', '현금'], avoid: [], menu: [['아메리카노', '美式咖啡', 4500], ['감귤 라떼', '柑橘拿铁', 5500]]},
-      {id: 'b', name: '공방 B', cat: '공방 체험', x: 8, y: 5, stay: 30, pay: ['알리페이', '위챗페이', '카드'], avoid: [], menu: [['귤 비누 만들기', '橘子香皂体验', 12000]]},
-      {id: 'c', name: '간식 가게 C', cat: '간식', x: 4, y: 7, stay: 10, pay: ['위챗페이', '현금'], avoid: [], menu: [['감귤 찹쌀떡', '柑橘糯米糕', 3000]]},
-      {id: 'd', name: '기념품 D', cat: '기념품', x: 5, y: 2, stay: 15, pay: ['알리페이', '위챗페이', '카드', '현금'], avoid: [], menu: [['귤 키링', '橘子钥匙扣', 7000]]},
-      {id: 'e', name: '분식 E', cat: '간식', x: 3, y: 4, stay: 20, pay: ['알리페이', '카드', '현금'], avoid: ['매운 음식', '해산물'], menu: [['떡볶이', '炒年糕', 5000]]},
-      {id: 'f', name: '소품점 F', cat: '기념품', x: 10, y: 6, stay: 15, pay: ['위챗페이', '카드'], avoid: [], menu: [['엽서 세트', '明信片套装', 6000]]}
+      { id: 'a', name: '카페 A', cat: '카페', x: 5, y: 3, stay: 25, pay: ['알리페이', '카드', '현금'], avoid: [], menu: [['아메리카노', '美式咖啡', 4500], ['감귤 라떼', '柑橘拿铁', 5500]] },
+      { id: 'b', name: '공방 B', cat: '공방 체험', x: 8, y: 5, stay: 30, pay: ['알리페이', '위챗페이', '카드'], avoid: [], menu: [['귤 비누 만들기', '橘子香皂体验', 12000]] },
+      { id: 'c', name: '간식 가게 C', cat: '간식', x: 4, y: 7, stay: 10, pay: ['위챗페이', '현금'], avoid: [], menu: [['감귤 찹쌀떡', '柑橘糯米糕', 3000]] },
+      { id: 'd', name: '기념품 D', cat: '기념품', x: 5, y: 2, stay: 15, pay: ['알리페이', '위챗페이', '카드', '현금'], avoid: [], menu: [['귤 키링', '橘子钥匙扣', 7000]] },
+      { id: 'e', name: '분식 E', cat: '간식', x: 3, y: 4, stay: 20, pay: ['알리페이', '카드', '현금'], avoid: ['매운 음식', '해산물'], menu: [['떡볶이', '炒年糕', 5000]] },
+      { id: 'f', name: '소품점 F', cat: '기념품', x: 10, y: 6, stay: 15, pay: ['위챗페이', '카드'], avoid: [], menu: [['엽서 세트', '明信片套装', 6000]] }
     ];
-    const REFUND = {id: 'r', name: '환급 창구(위치 예시)', cat: '환급', x: 6, y: 4, stay: 10};
-    const fresh = () => ({step: 'intro', deadline: '17:00', travel: 20, q: 0, sel: {interest: [], pay: [], avoid: [], refund: []}, delay: 0});
+    const REFUND = { id: 'r', name: '환급 창구(위치 예시)', cat: '환급', x: 6, y: 4, stay: 10 };
+    const fresh = () => ({ step: 'intro', deadline: '17:00', travel: 20, q: 0, sel: { interest: [], pay: [], avoid: [], refund: [] }, delay: 0 });
     let S = fresh(), tab = 'T', closed = false, note = '';
     const QS = [
       ['interest', '어떤 곳이 궁금하세요?', ['카페', '기념품', '간식', '공방 체험'], true],
@@ -184,14 +184,14 @@
     ];
     const $ = s => document.querySelector(s);
     const hm = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
-    const toMin = t => {const [h, m] = t.split(':').map(Number); return h * 60 + m;};
+    const toMin = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
     const leaveAt = () => toMin(S.deadline) - S.travel;
     const usable = () => leaveAt() - NOW;
     const walk = (p, q) => Math.abs(p.x - q.x) + Math.abs(p.y - q.y);
-    const HOME = {x: 0, y: 0};
+    const HOME = { x: 0, y: 0 };
 
     function plan() {
-      const {interest, pay, avoid, refund} = S.sel;
+      const { interest, pay, avoid, refund } = S.sel;
       const budget = usable() - SPARE - S.delay;
       const need = refund[0] === '들를게요';
       const pool = STORES.filter(s => !(closed && s.id === 'a')
@@ -200,14 +200,14 @@
       let best = null;
       const tryRoute = (route, stores) => {
         let walking = 0, prev = HOME;
-        for (const s of route) {walking += walk(prev, s); prev = s;}
+        for (const s of route) { walking += walk(prev, s); prev = s; }
         walking += walk(prev, HOME);
         const total = walking + route.reduce((n, s) => n + s.stay, 0);
         if (total > budget) return;
         const matched = new Set(stores.map(s => s.cat).filter(c => interest.includes(c))).size;
         const hits = stores.filter(s => interest.includes(s.cat)).length;
         const score = matched * 100 + hits * 20 + stores.length * 5 - walking * (avoid.includes('긴 도보') ? 3 : 0.2);
-        if (!best || score > best.score) best = {route, total, walking, score};
+        if (!best || score > best.score) best = { route, total, walking, score };
       };
       const grow = (route, stores) => {
         if (stores.length) tryRoute(route, stores);
@@ -238,7 +238,7 @@
       return r.join(', ') || '남은 시간 안에 다녀올 수 있어요';
     }
 
-    function header() {return `<header><h1>골목한바퀴</h1><div>배 시간에서 거꾸로 짜는 골목 코스</div></header>`;}
+    function header() { return `<header><h1>골목한바퀴</h1><div>배 시간에서 거꾸로 짜는 골목 코스</div></header>`; }
 
     function tourist() {
       if (S.step === 'intro') return header() + `<div class="card">
@@ -303,16 +303,16 @@
       else if (d.travel) S.travel = +d.travel;
       else if (d.opt) {
         const [key, , , multi] = QS[S.q], list = S.sel[key];
-        if (!multi) {S.sel[key] = [d.opt]; S.step = 'result';}
+        if (!multi) { S.sel[key] = [d.opt]; S.step = 'result'; }
         else S.sel[key] = list.includes(d.opt) ? list.filter(x => x !== d.opt) : [...list, d.opt];
       }
       else if (d.act === 'start' || d.act === 'time') S.step = 'time';
       else if (d.act === 'intro') S.step = 'intro';
-      else if (d.act === 'chat') {S.step = 'chat'; S.q = 0;}
+      else if (d.act === 'chat') { S.step = 'chat'; S.q = 0; }
       else if (d.act === 'next') S.q++;
-      else if (d.act === 'redo') {S.step = 'chat'; S.q = 0; S.delay = 0; note = '';}
-      else if (d.act === 'delay') {S.delay += 20; note = `${S.delay}분 늦어진 상황으로 코스를 다시 짰어요.`;}
-      else if (d.act === 'reset') {S = fresh(); note = '';}
+      else if (d.act === 'redo') { S.step = 'chat'; S.q = 0; S.delay = 0; note = ''; }
+      else if (d.act === 'delay') { S.delay += 20; note = `${S.delay}분 늦어진 상황으로 코스를 다시 짰어요.`; }
+      else if (d.act === 'reset') { S = fresh(); note = ''; }
       else if (d.act === 'closed') closed = !closed;
       else return;
       render();
@@ -323,7 +323,7 @@
       if (e.target.id === 'dl' && e.target.value) S.deadline = e.target.value;
       if (e.target.dataset.price !== undefined) STORES[0].menu[+e.target.dataset.price][2] = Math.max(0, Math.floor(+e.target.value || 0));
     });
-    document.addEventListener('change', e => {if (e.target.id === 'dl') render();});
+    document.addEventListener('change', e => { if (e.target.id === 'dl') render(); });
     render();
   </script>
 </body>
