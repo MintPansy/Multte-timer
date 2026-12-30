@@ -1,0 +1,184 @@
+/* 설치된 Chrome(또는 E2E_CHANNEL=msedge)으로 전체 흐름을 확인한다. 시나리오는 서로 독립이라 동시에 돈다. */
+const assert = require('node:assert/strict');
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const { chromium } = require('playwright-core');
+const ROOT = path.join(__dirname, '..');
+const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript' };
+const server = http.createServer((q, r) => {
+  const f = path.join(ROOT, q.url === '/' ? 'index.html' : q.url);
+  if (!f.startsWith(ROOT) || !fs.existsSync(f)) return r.writeHead(404).end();
+  r.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'text/plain' }).end(fs.readFileSync(f));
+});
+
+// 가로 넘침, 16px 미만 글자, 44px 미만 버튼, 잘린 버튼
+const audit = () => {
+  const bad = [];
+  if (document.documentElement.scrollWidth > innerWidth) bad.push('가로 넘침 ' + document.documentElement.scrollWidth);
+  for (const e of document.querySelectorAll('button, input, summary')) {
+    const r = e.getBoundingClientRect();
+    if (!r.width) continue;
+    if (r.height < 44 || r.width < 44) bad.push(`작은 터치 영역 ${e.outerHTML.slice(0, 60)}`);
+    if (r.left < 0 || r.right > innerWidth || e.scrollWidth > e.clientWidth + 1 && e.tagName === 'BUTTON') bad.push(`잘림 ${e.outerHTML.slice(0, 60)}`);
+  }
+  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (w.nextNode()) {
+    const p = w.currentNode.parentElement;
+    if (w.currentNode.data.trim() && !p.closest('script,style') && parseFloat(getComputedStyle(p).fontSize) < 16) bad.push('작은 글자 ' + w.currentNode.data);
+  }
+  return bad;
+};
+
+const scenarios = {
+  async '첫 화면부터 결과까지, 방문·지연·대화'(p) {
+    await p.click('[data-act=time]'); await p.ok();
+    await p.fill('#dl', ''); assert.equal(await p.locator('[data-act=chat]').count(), 0);
+    await p.fill('#dl', '17:00'); assert.match(await p.textContent('#usable'), /220분/);
+    await p.click('[data-act=chat]');
+    await p.click('[data-opt=cafe]'); await p.click('[data-act=next]'); await p.ok();
+    await p.click('[data-opt=card]'); await p.click('[data-act=next]');
+    await p.click('[data-edit=interest]'); await p.click('[data-opt=craft]'); await p.click('[data-act=edited]');
+    assert.match(await p.textContent('#app'), /카페 · 공방 체험/);
+    await p.click('[data-act=next]'); await p.click('[data-opt=yes]'); await p.ok();
+    assert.match(await p.textContent('#sticky'), /16:40.*출발까지 220분/s);
+    assert.ok((await p.stops()).includes('r'));
+    const reasons = await p.locator('.store').allTextContents();
+    assert.ok(reasons.every(x => !/알리페이 결제 가능|현금 결제 가능/.test(x)));
+    assert.equal(await p.locator('.phone [data-act=delay]').count(), 0);
+
+    const [first, ...rest] = await p.stops();
+    await p.click(`[data-visit=${first}]`);
+    assert.deepEqual(await p.stops(), rest);
+    await p.click('[data-act=delay]');
+    assert.deepEqual(await p.stops(), rest);
+    assert.equal(await p.locator(`[data-done=${first}]`).count(), 1);
+    for (let i = 0; i < 9; i++) await p.click('[data-act=delay]');
+    assert.equal((await p.stops()).length, 0);
+    assert.match(await p.textContent('#sticky'), /바로 복귀/);
+    assert.equal(await p.locator(`[data-done=${first}]`).count(), 1);
+    await p.ok();
+    await p.click('#cond [data-act=time]');
+    assert.equal(await p.locator('[data-act=chat]').count(), 1, '여행 중에는 결과로 돌아갈 수 있다');
+  },
+  async '빠른 답장과 자유 입력'(p) {
+    await p.toResult(['craft']);
+    const walk = async () => (await p.locator('.phone').innerText()).match(/도보 (\d+)분/g).reduce((n, x) => n + +x.match(/\d+/)[0], 0);
+    const before = await walk();
+    await p.click('[data-quick=lesswalk]'); assert.ok(await p.evaluate(() => S.plan.walking) < before);
+    await p.click('[data-quick=crowd]'); assert.equal(await p.locator('.wait').count(), 0);
+    await p.click('[data-quick=cafe]'); assert.ok((await p.stops()).includes('a'));
+    await p.click('[data-quick=early]'); assert.match(await p.textContent('#sticky'), /16:10/);
+    const set = (await p.stops()).sort().join();
+    await p.click('[data-quick=other]'); assert.notEqual((await p.stops()).sort().join(), set);
+    const say = async m => { await p.fill('#msg', m); await p.press('#msg', 'Enter'); return (await p.locator('[role=log] .bot').allTextContents()).join('\n'); };
+    const stops = await p.stops();
+    assert.match(await say('<img src=x onerror=alert(1)>'), /잘 알아듣지 못했어요/);
+    assert.equal(await p.locator('[role=log] img').count(), 0);
+    assert.deepEqual(await p.stops(), stops);
+    await say('카페 빼고 간식 넣어줘');
+    assert.ok(!(await p.stops()).some(s => 'ag'.includes(s)) && (await p.stops()).some(s => 'ce'.includes(s)));
+    await p.ok();
+  },
+  async '60분인데 코스가 없으면 이유와 풀 조건'(p) {
+    await p.click('[data-act=time]'); await p.fill('#dl', '14:20'); await p.click('[data-act=chat]');
+    await p.click('[data-act=next]'); await p.click('[data-act=next]');
+    await p.click('[data-opt=crowd]'); await p.click('[data-act=next]'); await p.click('[data-opt=no]');
+    assert.match(await p.textContent('#why'), /30분/); await p.ok();
+    await p.click('[data-relax="avoid:crowd"]');
+    assert.equal((await p.stops()).length, 1);
+  },
+  async '사장님: 검증, 저장, 휴무, 번역 확인, 초기화'(p) {
+    await p.toResult(['cafe']);
+    assert.ok((await p.stops()).includes('a'));
+    const card = () => p.locator('[data-stop=a]').innerHTML();
+    assert.ok(!(await card()).includes('柑橘拿铁'), '확인 전 번역은 숨김');
+    await p.click('[data-tab=M]'); await p.ok();
+    await p.fill('#m-price0', ''); await p.click('[data-m=confirm]');
+    assert.match(await p.textContent('#e-price0'), /숫자/);
+    assert.equal(await p.evaluate(() => localStorage.getItem(Merchant.KEY)), null);
+    await p.fill('#m-price0', '4,900'); await p.fill('#m-name0', '<b>콜드브루</b>'); await p.fill('#m-zh0', '冷萃咖啡');
+    await p.click('[data-mpay=cash]'); await p.click('[data-mpay=wechat]'); await p.ok();
+    await p.click('[data-tab=T]'); assert.ok(!(await card()).includes('冷萃咖啡'), '확인 완료 전에는 반영 안 됨');
+    await p.click('[data-tab=M]'); await p.click('[data-m=confirm]'); await p.click('[data-tab=T]');
+    const c = await card();
+    for (const x of ['4,900', '冷萃咖啡', '柑橘拿铁', '위챗페이', '&lt;b&gt;']) assert.ok(c.includes(x), x);
+    await p.click('[data-tab=M]'); await p.click('[data-m=closed]'); await p.click('[data-m=confirm]'); await p.click('[data-tab=T]');
+    assert.ok(!(await p.stops()).includes('a')); assert.match(await p.locator('.notice').first().textContent(), /빠진 곳: 카페 A/);
+    await p.reload(); await p.click('[data-tab=M]');
+    assert.equal(await p.inputValue('#m-price0'), '4900');
+    assert.equal(await p.getAttribute('[data-m=closed]', 'aria-pressed'), 'true');
+    await p.click('[data-m=reset]'); await p.reload(); await p.click('[data-tab=M]');
+    assert.equal(await p.inputValue('#m-price0'), '4500');
+  },
+  async '중국어: 모든 관광객 화면'(p) {
+    await p.click('[data-lang=zh]');
+    // 메뉴 원래 이름과 직원에게 보여 줄 문장, 언어 버튼만 한글을 허용한다.
+    const clean = async () => {
+      const left = await p.evaluate(() => {
+        const c = document.body.cloneNode(true);
+        c.querySelectorAll('script, [lang=ko], .menu b').forEach(e => e.remove());
+        return (c.textContent + [...c.querySelectorAll('[aria-label]:not(.lang),[placeholder]')].map(e => e.getAttribute('aria-label') + e.getAttribute('placeholder')).join()).match(/[가-힣]+/g);
+      });
+      assert.equal(left, null); await p.ok();
+    };
+    await clean(); await p.click('[data-act=time]'); await clean(); await p.click('[data-act=chat]');
+    for (const o of ['cafe', 'alipay', 'spicy']) { await clean(); await p.click(`[data-opt=${o}]`); await p.click('[data-act=next]'); }
+    await clean(); await p.click('[data-opt=yes]');
+    for (const s of await p.locator('summary').all()) await s.click();
+    for (const q of ['lesswalk', 'cafe', 'crowd', 'early', 'other']) await p.click(`[data-quick=${q}]`);
+    await p.fill('#msg', '你好'); await p.press('#msg', 'Enter');
+    await p.locator('[data-nav]').first().click(); await clean();
+    await p.locator('[data-visit]').first().click(); await clean();
+    for (let i = 0; i < 9; i++) await p.click('[data-act=delay]');
+    await clean();
+    assert.equal(await p.getAttribute('html', 'lang'), 'zh-CN');
+    await p.reload(); assert.equal(await p.getAttribute('html', 'lang'), 'zh-CN');
+    await p.click('[data-lang=ko]'); assert.match(await p.textContent('h1'), /물때타이머/);
+  },
+  async '실제 시각과 저장소 차단'(p) {
+    await p.addInitScript(() => Object.defineProperty(window, 'localStorage', { get() { throw new Error('blocked'); } }));
+    await p.clock.install({ time: new Date('2026-05-01T05:00:00Z') });   // 한국 14:00
+    await p.reload();
+    await p.click('[data-act=time]'); await p.click('[data-clock=live]');
+    assert.match(await p.textContent('#usable'), /160분/);
+    await p.click('[data-act=chat]');
+    for (let i = 0; i < 3; i++) await p.click('[data-act=next]');
+    await p.click('[data-opt=no]');
+    await p.clock.runFor(60 * 60000);
+    assert.match(await p.textContent('#sticky'), /출발까지 100분.*늦어지고/s);
+    await p.click('[data-act=recalc]'); assert.ok(!/늦어지고/.test(await p.textContent('#sticky')));
+    await p.click('[data-tab=M]'); await p.click('[data-m=closed]'); await p.click('[data-m=confirm]');
+    assert.match(await p.textContent('#mstatus'), /저장하지 못했어요/);
+  }
+};
+
+(async () => {
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}/`;
+  const browser = await chromium.launch({ channel: process.env.E2E_CHANNEL || 'chrome' });
+  const results = await Promise.all(Object.entries(scenarios).map(async ([name, run]) => {
+    const context = await browser.newContext({ viewport: { width: 360, height: 740 }, timezoneId: 'Asia/Shanghai' });
+    const p = await context.newPage(), errors = [];
+    p.setDefaultTimeout(8000);
+    p.on('pageerror', e => errors.push(e.message));
+    p.on('dialog', d => d.accept());
+    await p.route(u => !u.href.startsWith(base), r => r.abort());   // 글꼴 CDN 없이도 동작해야 한다
+    p.stops = () => p.$$eval('[data-stop]', l => l.map(e => e.dataset.stop));
+    p.ok = async () => assert.deepEqual(await p.evaluate(audit), []);
+    p.toResult = async interests => {
+      await p.click('[data-act=time]'); await p.click('[data-act=chat]');
+      for (const i of interests) await p.click(`[data-opt=${i}]`);
+      for (let i = 0; i < 3; i++) await p.click('[data-act=next]');
+      await p.click('[data-opt=no]');
+    };
+    try {
+      await p.goto(base); await p.ok(); await run(p); assert.deepEqual(errors, []);
+      console.log('✔', name); return true;
+    } catch (e) {
+      console.log('✖', name, '\n', e.stack.split('\n').slice(0, 14).join('\n'), errors); return false;
+    } finally { await context.close(); }
+  }));
+  await browser.close(); server.close();
+  process.exitCode = results.every(Boolean) ? 0 : 1;
+})();

@@ -1,0 +1,167 @@
+/* 관광객 화면. 상태를 받아 HTML 문자열을 돌려준다. */
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const { t } = I18n;
+const nameOf = id => esc(storeOf(id).name[I18n.lang]);
+const list = keys => keys.map(k => t(k)).join(' · ');
+
+const QS = [
+  { key: 'interest', opts: ['cafe', 'souvenir', 'snack', 'craft'] },
+  { key: 'pay', opts: ['alipay', 'wechat', 'card', 'cash'] },
+  { key: 'avoid', opts: ['seafood', 'spicy', 'longwalk', 'crowd'] },
+  { key: 'refund', opts: ['yes', 'no'] }
+];
+const answerOf = key => key === 'refund' ? t(S.cond.refund ? 'yes' : 'no') : list(S.cond[key]) || t('none');
+
+const header = () => `<header><h1>${t('title')}</h1><p>${t('tagline')}</p></header>`;
+
+function introView() {
+  return header() + `<section class="card stack">
+    ${[1, 2, 3].map(i => `<p><b>${t('intro' + i)}</b><br>${t(`intro${i}d`)}</p>`).join('')}
+    <button class="primary" data-act="time">${t('start')}</button></section>`;
+}
+
+function usableBox() {
+  if (S.deadline === null) return `<p class="err" role="alert">${t('badTime')}</p>`;
+  const n = Planner.usable(S.deadline, now(), S.travel);
+  return `<p>${t('usable')}</p><p class="big">${t('min', { n: Math.max(0, n) })}</p>
+    <p class="muted">${t('usableHow', { d: Planner.hm(S.deadline), n: Planner.hm(now()), t: S.travel })}</p>
+    ${n < 60 ? `<p role="alert"><b>${t(S.deadline <= now() ? 'past' : 'tooShort')}</b></p>` : ''}
+    ${n >= 60 || S.answered ? `<button class="primary" data-act="chat">${t(S.answered ? 'toCourse' : 'next')}</button>` : ''}`;
+}
+const toggle = (attr, on, label) => `<button ${attr} aria-pressed="${on}" class="${on ? 'on' : ''}">${label}</button>`;
+function timeView() {
+  return header() + `<section class="card stack">
+    <button data-act="intro">${t('back')}</button>
+    <div><label for="dl"><b>${t('deadline')}</b></label><input id="dl" type="time" value="${S.deadline === null ? '' : Planner.hm(S.deadline)}"><p class="muted">${t('deadlineHint')}</p></div>
+    <p><b>${t('travel')}</b></p>
+    <div class="chips">${[10, 20, 30, 40, 60].map(n => toggle(`data-travel="${n}"`, S.travel === n, t('min', { n }))).join('')}</div>
+    ${S.visited.length ? '' : `<p><b>${t('clock')}</b></p>
+    <div class="chips">${toggle('data-clock="demo"', S.clock === 'demo', t('clockDemo'))}${toggle('data-clock="live"', S.clock === 'live', t('clockLive'))}</div>`}
+    <div id="usable" class="stack">${usableBox()}</div></section>`;
+}
+
+function questionView({ key, opts }, editing) {
+  const on = o => key === 'refund' ? !!editing && S.cond.refund === (o === 'yes') : S.cond[key].includes(o);
+  const all = key === 'refund' ? opts : [...new Set([...opts, ...S.cond[key]])];
+  return `<p class="bot">${t('q_' + key)}</p>
+    <div class="chips">${all.map(o => toggle(`data-opt="${o}" data-q="${key}"`, on(o), t(o))).join('')}</div>
+    ${key === 'refund' ? '' : `<button class="primary gap" data-act="${editing ? 'edited' : 'next'}">${t(editing ? 'done' : 'next')}</button>`}`;
+}
+// 답한 질문은 하나씩 바꿀 수 있고, 바꾸는 동안에는 다음 질문을 숨긴다.
+function chatView() {
+  return header() + `<button data-act="time">${t('back')}</button>
+    <p class="bot">${t('chatHello', { n: Planner.usable(S.deadline, now(), S.travel) })}</p>
+    ${QS.slice(0, S.q).map(q => S.edit === q.key ? questionView(q, true)
+      : `<p class="bot">${t('q_' + q.key)}</p><div class="answer"><p class="me">${answerOf(q.key)}</p>${changeBtn(q.key, `data-edit="${q.key}"`)}</div>`).join('')}
+    ${S.edit ? '' : S.q < QS.length ? questionView(QS[S.q]) : `<button class="primary gap" data-act="edited">${t('toCourse')}</button>`}`;
+}
+const changeBtn = (key, attr) => `<button ${attr} aria-label="${t('c_' + key)} ${t('change')}">${t('change')}</button>`;
+
+function condView() {
+  const row = (key, value, attr) => `<div class="row"><p><b>${t('c_' + key)}</b><br>${value}</p>${changeBtn(key, attr)}</div>`;
+  return `<section class="card stack" id="cond"><h2>${t('myCond')}</h2>
+    ${row('time', t('timeSum', { d: Planner.hm(S.deadline), t: S.travel }) + (S.cond.early ? t('earlySum', { n: S.cond.early }) : ''), 'data-act="time"')}
+    ${QS.map(q => row(q.key, answerOf(q.key), `data-edit="${q.key}"`)).join('')}</section>`;
+}
+
+// 대화는 문구 키로 저장해 언어를 바꾸면 함께 바뀐다.
+const say = m => m.raw !== undefined ? esc(m.raw) : t(m.key, m.vars ? m.vars() : {});
+function afterChat() {
+  return `<section id="chat"><h2>${t('chatTitle')}</h2>
+    <div role="log"><p class="bot">${t('chatOpen')}</p>${S.log.map(m => `<p class="${m.me ? 'me' : 'bot'}">${say(m)}</p>`).join('')}</div>
+    <div class="chips">${['lesswalk', 'cafe', 'crowd', 'early', 'other'].map(k => `<button data-quick="${k}">${t('qr_' + k)}</button>`).join('')}</div>
+    <form id="ask" class="row gap"><input id="msg" maxlength="100" autocomplete="off" enterkeyhint="send" aria-label="${t('inputLabel')}" placeholder="${t('inputLabel')}"><button>${t('send')}</button></form></section>`;
+}
+
+function reason(s, extra) {
+  if (s.id === 'r') return t('r_refund');
+  const r = [];
+  if (S.cond.interest.includes(s.cat)) r.push(t('r_interest', { x: t(s.cat) }));
+  const p = s.pay.filter(x => S.cond.pay.includes(x));
+  if (p.length) r.push(t('r_pay', { x: list(p) }));
+  if (extra || !r.length) r.unshift(t('r_time'));
+  return r.join(' · ');
+}
+
+const relaxName = k => t(k.startsWith('avoid:') ? k.slice(6) : 'k_' + k);
+function noCourseBox() {
+  const d = Planner.diagnose(ctx());
+  return `<section class="card notice stack" id="why"><p><b>${t('noCourse')}</b></p>
+    <p>${t('why_' + d.why, d)}</p>
+    <p>${t(d.options.length ? 'relaxAsk' : 'relaxNone')}</p>
+    <div class="chips">${d.options.map(ks => `<button data-relax="${ks.join(',')}">${t('relaxBtn', { x: ks.map(relaxName).join(' · ') })}</button>`).join('')}</div></section>`;
+}
+
+function stickyCard() {
+  const next = S.plan && S.plan.stops[0], left = leaveAt() - now(), st = statusNow();
+  return `<section class="card sticky" id="sticky">
+    <div class="row"><p>${t('leaveBy')}</p><b class="status ${st}">${t('st_' + st)}</b></div>
+    <div class="row"><p class="big">${Planner.hm(leaveAt())}</p><p><b>${left > 0 ? t('minLeft', { n: left }) : t('overdue')}</b></p></div>
+    <p>${next ? t('nextStore', { name: nameOf(next.id), time: Planner.hm(next.arrive) }) : t('goBack')}</p>
+    ${S.clock === 'live' && next && now() > next.depart ? `<p>${t('late')}</p><button data-act="recalc">${t('recalc')}</button>` : ''}</section>`;
+}
+
+// 방문한 곳과 남은 코스를 위치대로 그린 간단한 그림. 실제 지도가 아니다.
+function diagram() {
+  const X = p => 30 + p.x * 26, Y = p => 226 - p.y * 28, pt = p => `${X(p)},${Y(p)}`;
+  const past = S.visited.map(v => storeOf(v.id)), rest = S.plan ? S.plan.stops.map(s => storeOf(s.id)) : [];
+  const line = (pts, cls) => `<polyline class="${cls}" points="${pts.map(pt).join(' ')}"/>`;
+  const node = (s, label, cls) => `<circle class="${cls}" cx="${X(s)}" cy="${Y(s)}" r="13"/><text x="${X(s)}" y="${Y(s) + 6}">${label}</text>`;
+  const label = [t('station'), ...[...past, ...rest].map(s => nameOf(s.id)), t('station')].join(' → ');
+  return `<section class="card stack"><h2>${t('routeTitle')}</h2>
+    <svg class="map" viewBox="0 0 316 250" role="img" aria-label="${label}">
+      ${line([Data.HOME, ...past], 'past')}${line([pos(), ...rest, Data.HOME], 'rest')}
+      <rect x="0" y="212" width="60" height="28" rx="8"/><text x="30" y="232">${t('station')}</text>
+      ${past.map(s => node(s, '✓', 'past')).join('')}${rest.map((s, i) => node(s, i + 1, 'rest')).join('')}</svg>
+    <p class="muted">${t('routeNote')}</p>
+    <p><b>${t('quiet')}</b></p></section>`;
+}
+
+const navBtn = id => `<button data-nav="${id}" aria-expanded="${S.nav === id}">${t('nav')}</button>`;
+const navPanel = (id, name, from, n) => S.nav === id ? `<p class="mock" role="status">${t('navMock', { from, name, n })}</p>` : '';
+
+// 직원에게 보여 줄 문장은 화면 언어와 상관없이 한국어다.
+const PAY_KO = { alipay: '알리페이로', wechat: '위챗페이로', card: '카드로', cash: '현금으로' };
+function menuDetails(s) {
+  const pay = s.pay.find(p => S.cond.pay.includes(p));
+  return `<details><summary>${t('payPrice')}</summary><div class="stack">
+    <p>${t('payable', { x: list(s.pay) })}</p>
+    ${s.menu.map(m => `<div class="menu"><p><b>${esc(m.name)}</b> ${t('won', { n: m.price.toLocaleString('en-US') })}<br>${m.ok ? `<span lang="zh-CN">${esc(m.zh)}</span>` : `<span class="muted">${t('zhPending')}</span>`}</p>
+      <p class="say" lang="ko">“${esc(m.name)} ${s.cat === 'craft' ? '체험하고 싶어요' : '하나 주세요'}.${pay ? ` ${PAY_KO[pay]} 결제할게요.` : ''}”</p></div>`).join('')}
+    <p class="muted">${t('showStaff')}</p></div></details>`;
+}
+
+function storeCard(stop, i) {
+  const s = storeOf(stop.id), before = i ? nameOf(S.plan.stops[i - 1].id) : S.visited.length ? nameOf(S.visited.at(-1).id) : t('station');
+  return `<section class="card stack store" data-stop="${s.id}">
+    <div><h3>${i + 1}. ${nameOf(s.id)}</h3>
+      ${stop.extra ? `<span class="tag">${t('extra')}</span>` : ''}${s.wait ? `<span class="tag wait">${t('wait')}</span>` : ''}</div>
+    <p>${Planner.hm(stop.arrive)}–${Planner.hm(stop.depart)} · ${t('walkMin', { n: stop.walk })}</p>
+    <p class="muted">${reason(s, stop.extra)}</p>
+    ${s.coupon ? `<p class="coupon">${t('coupon', { x: esc(s.coupon[I18n.lang]) })}</p>` : ''}
+    ${s.menu ? menuDetails(s) : `<p class="muted">${t('refundNote')}</p>`}
+    <div class="chips two"><button data-visit="${s.id}" aria-label="${nameOf(s.id)} ${t('visited')}">${t('visited')}</button>${navBtn(s.id)}</div>
+    ${navPanel(s.id, nameOf(s.id), before, stop.walk)}</section>`;
+}
+const visitedCards = () => S.visited.map(v => `<section class="card done" data-done="${v.id}">✓ <b>${nameOf(v.id)}</b> ${t('visited')} ${Planner.hm(v.depart)}</section>`).join('');
+
+function homeCard(n, time, from) {
+  return `<section class="card stack"><div><h3>${t('backStop', { time: Planner.hm(time) })}</h3>
+    <p>${t('walkMin', { n })} · ${t('spareLeft', { n: Math.max(0, leaveAt() - time) })}</p></div>
+    <p class="muted">${t('noGuarantee')}</p>${navBtn('home')}${navPanel('home', t('station'), from, n)}</section>`;
+}
+function resultView() {
+  const p = S.plan, stores = storesDone();
+  let h = stickyCard();
+  if (S.notice) h += `<section class="card notice" role="status">${S.notice.map(([k, v]) => `<p>${t(k, typeof v === 'function' ? v() : v)}</p>`).join('')}</section>`;
+  if (!stores && (!p || !p.storeCount)) h += noCourseBox();
+  else if (!p) h += `<section class="card notice">${t(stores >= Planner.MAX_STORES ? 'allDone' : 'noMore')}</section>`;
+  else if (S.cond.interest.length && !p.hits && p.storeCount && !S.visited.some(v => S.cond.interest.includes(storeOf(v.id).cat))) h += `<section class="card notice">${t('onlyExtra')}</section>`;
+  if (p || S.visited.length) h += diagram();
+  h += visitedCards();
+  if (p) h += p.stops.map(storeCard).join('') + homeCard(p.back, p.end, nameOf(p.stops.at(-1).id));
+  else h += homeCard(Planner.walk(pos(), Data.HOME), now() + Planner.walk(pos(), Data.HOME), S.visited.length ? nameOf(S.visited.at(-1).id) : t('station'));
+  return h + afterChat() + condView() + `<button data-act="reset">${t('restart')}</button>`;
+}
+
+const touristView = () => ({ intro: introView, time: timeView, chat: chatView, result: resultView })[S.step]();

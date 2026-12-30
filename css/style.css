@@ -1,0 +1,104 @@
+:root {
+  --navy: #0b3d5c;
+  --orange: #c44a08;
+  --bg: #f0e8df;
+  --card: #fff;
+  --gray: #55616c;
+  --line: #e3dbd1;
+  --red: #b3261e;
+}
+* { box-sizing: border-box }
+body {
+  margin: 0;
+  background: var(--bg);
+  font: 16px/1.5 Pretendard, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  color: #14212b;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+:lang(zh) { word-break: normal }
+h1, h2, p { margin: 0 }
+h2 { font-size: 18px }
+.demo, .phone { max-width: 420px; margin: 0 auto; padding: 12px }
+.demo { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 0 }
+.demo button { flex: 1 1 auto }
+.demo p { flex-basis: 100% }
+
+button, input { font: inherit; color: inherit }
+button {
+  min-height: 48px;
+  min-width: 44px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  padding: 8px 14px;
+  cursor: pointer;
+}
+button.on { border-color: var(--navy); background: var(--navy); color: #fff }
+button.primary { width: 100%; background: var(--orange); border-color: var(--orange); color: #fff; font-weight: 700 }
+button:disabled { opacity: .55; cursor: default }
+:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px }
+input {
+  width: 100%;
+  min-height: 48px;
+  border: 1px solid #8b949c;
+  border-radius: 12px;
+  padding: 8px 12px;
+  background: #fff;
+}
+input[aria-invalid=true] { border: 2px solid var(--red) }
+
+header { background: var(--navy); color: #fff; border-radius: 16px; padding: 16px; margin-bottom: 12px }
+header h1 { font-size: 22px }
+.card { background: var(--card); border-radius: 16px; padding: 16px; margin-bottom: 12px }
+.stack > * + * { margin-top: 12px }
+.notice { border: 2px solid var(--orange) }
+.sticky { position: sticky; top: 8px; z-index: 2; background: var(--navy); color: #fff }
+.big { font-size: 30px; font-weight: 800; line-height: 1.2 }
+.chips { display: flex; flex-wrap: wrap; gap: 8px }
+.bot, .me { padding: 12px 16px; margin: 8px 0; width: fit-content; max-width: 90% }
+.bot { background: #fff; border-radius: 4px 16px 16px 16px }
+.me { background: var(--navy); color: #fff; border-radius: 16px 4px 16px 16px; margin-left: auto }
+.muted { color: var(--gray) }
+.err { color: var(--red); font-weight: 600 }
+.tag { display: inline-block; border-radius: 8px; padding: 0 8px; border: 1px solid var(--orange); color: var(--orange); font-weight: 600 }
+.done { opacity: .75 }
+details summary { cursor: pointer; min-height: 44px; padding: 10px 0; color: var(--navy); font-weight: 600 }
+.gap { margin-top: 12px }
+.row { display: flex; gap: 8px; align-items: center; justify-content: space-between }
+.row > :first-child { flex: 1; min-width: 0 }
+.row > button { flex: none }
+.answer { display: flex; gap: 8px; align-items: center; justify-content: flex-end }
+.answer .me { margin-left: 0 }
+.answer button { flex: none }
+#chat { margin: 24px 0 }
+h3 { margin: 0; font-size: 18px }
+.sticky { padding: 12px 16px }
+.sticky button { color: var(--navy) }
+.status { border-radius: 8px; padding: 2px 10px; background: #fff; color: var(--navy) }
+.status.hurry { background: var(--orange); color: #fff }
+.status.return { background: var(--red); color: #fff }
+.sticky .row > :last-child { flex: 0 1 auto; text-align: right }
+.store.stack > * + * { margin-top: 8px }
+.tag { margin: 4px 6px 0 0 }
+.tag.wait { border-color: var(--navy); color: var(--navy) }
+.coupon { border-left: 4px solid var(--orange); padding-left: 8px }
+.menu { border-top: 1px solid var(--line); padding-top: 8px }
+.say { background: #f7f2ec; border-radius: 8px; padding: 8px; font-weight: 600 }
+.two > button { flex: 1 }
+.mock { background: #f7f2ec; border-radius: 8px; padding: 8px }
+.map { display: block; width: 100%; max-width: 340px; margin-inline: auto }
+.map text { font-size: 16px; font-weight: 700; text-anchor: middle; fill: #fff }
+.map rect { fill: var(--navy) }
+.map circle.rest { fill: var(--orange) }
+.map circle.past { fill: var(--gray) }
+.map polyline { fill: none; stroke-width: 3 }
+.map polyline.rest { stroke: var(--orange) }
+.map polyline.past { stroke: var(--gray); stroke-dasharray: 5 5 }
+@media (min-width: 700px) { .phone { border: 10px solid #14212b; border-radius: 36px; margin: 16px auto; background: var(--bg) } }
+.wide { width: 100%; min-height: 60px; font-size: 18px; font-weight: 700 }
+.merchant input { min-height: 56px; font-size: 18px; scroll-margin-block: 24px 160px }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
+.confirm { position: sticky; bottom: 0; background: var(--bg); padding: 12px 0; border-top: 1px solid var(--line); margin-top: 12px }
+.confirm p { margin-bottom: 8px }
+.lang { display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 8px }
