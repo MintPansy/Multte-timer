@@ -6,7 +6,7 @@ const BASE_A = Data.STORES[0];
 const fresh = () => ({
   step: 'intro', deadline: 17 * 60, travel: 20, clock: 'demo', shift: 0,
   q: 0, edit: null, answered: false,
-  cond: Planner.emptyCond(), visited: [], plan: null, shown: [], notice: null, log: []
+  cond: Planner.emptyCond(), visited: [], plan: null, shown: [], notice: null, nav: null, log: []
 });
 let S = fresh(), tab = 'T';
 
@@ -29,7 +29,12 @@ const pos = () => S.visited.length ? storeOf(S.visited[S.visited.length - 1].id)
 const leaveAt = () => Planner.leaveAt(S.deadline, S.travel, S.cond);
 const planned = () => S.plan ? S.plan.stops.map(s => s.id) : [];
 const ctx = (more = {}) => ({ now: now(), pos: pos(), leaveAt: leaveAt(), stores: stores(), visited: S.visited.map(v => v.id), cond: S.cond, ...more });
-const statusNow = () => S.plan ? Planner.status({ now: now(), leaveAt: leaveAt(), pos: pos(), next: S.plan.stops[0] && storeOf(S.plan.stops[0].id) }) : 'return';
+const storesDone = () => S.visited.filter(v => v.id !== Data.REFUND.id).length;
+function statusNow() {
+  // 코스를 다 돌지 않았는데 시간이 모자라 갈 곳이 없으면 바로 복귀.
+  if (!S.plan && storesDone() < Planner.MAX_STORES && !Planner.diagnose(ctx()).options.length) return 'return';
+  return Planner.status({ now: now(), leaveAt: leaveAt(), pos: pos(), next: S.plan && storeOf(S.plan.stops[0].id) });
+}
 
 // 남은 코스만 다시 짠다. keep이면 지금 코스에 있던 가게를 우선한다. 빠진 가게 id를 돌려준다.
 function replan(keep) {
@@ -206,6 +211,7 @@ document.addEventListener('click', e => {
   else if (d.opt) choose(d.q, d.opt);
   else if (d.edit) { S.edit = d.edit; S.step = 'chat'; }
   else if (d.quick) { S.log.push({ me: true, key: 'qr_' + d.quick }); handle([QUICK[d.quick]]); }
+  else if (d.nav) S.nav = S.nav === d.nav ? null : d.nav;
   else if (d.visit) visit(d.visit);
   else if (d.relax) { S.cond = d.relax.split(',').reduce(Planner.relax, S.cond); S.notice = [['changed']]; replan(true); }
   else if (d.m) merchantActs[d.m]();

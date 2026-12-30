@@ -93,34 +93,74 @@ function noCourseBox() {
 }
 
 function stickyCard() {
-  const next = S.plan && S.plan.stops[0];
-  return `<section class="card sticky" id="sticky"><p>${t('leaveBy')}</p><p class="big">${Planner.hm(leaveAt())}</p>
+  const next = S.plan && S.plan.stops[0], left = leaveAt() - now(), st = statusNow();
+  return `<section class="card sticky" id="sticky">
+    <div class="row"><p>${t('leaveBy')}</p><b class="status ${st}">${t('st_' + st)}</b></div>
+    <div class="row"><p class="big">${Planner.hm(leaveAt())}</p><p><b>${left > 0 ? t('minLeft', { n: left }) : t('overdue')}</b></p></div>
     <p>${next ? t('nextStore', { name: nameOf(next.id), time: Planner.hm(next.arrive) }) : t('goBack')}</p>
-    <p><b>${t('st_' + statusNow())}</b></p>${S.clock === 'live' && next && now() > next.depart ? `<p>${t('late')}</p><button data-act="recalc">${t('recalc')}</button>` : ''}</section>`;
+    ${S.clock === 'live' && next && now() > next.depart ? `<p>${t('late')}</p><button data-act="recalc">${t('recalc')}</button>` : ''}</section>`;
+}
+
+// 방문한 곳과 남은 코스를 위치대로 그린 간단한 그림. 실제 지도가 아니다.
+function diagram() {
+  const X = p => 30 + p.x * 26, Y = p => 226 - p.y * 28, pt = p => `${X(p)},${Y(p)}`;
+  const past = S.visited.map(v => storeOf(v.id)), rest = S.plan ? S.plan.stops.map(s => storeOf(s.id)) : [];
+  const line = (pts, cls) => `<polyline class="${cls}" points="${pts.map(pt).join(' ')}"/>`;
+  const node = (s, label, cls) => `<circle class="${cls}" cx="${X(s)}" cy="${Y(s)}" r="13"/><text x="${X(s)}" y="${Y(s) + 6}">${label}</text>`;
+  const label = [t('station'), ...[...past, ...rest].map(s => nameOf(s.id)), t('station')].join(' → ');
+  return `<section class="card stack"><h2>${t('routeTitle')}</h2>
+    <svg class="map" viewBox="0 0 316 250" role="img" aria-label="${label}">
+      ${line([Data.HOME, ...past], 'past')}${line([pos(), ...rest, Data.HOME], 'rest')}
+      <rect x="0" y="212" width="60" height="28" rx="8"/><text x="30" y="232">${t('station')}</text>
+      ${past.map(s => node(s, '✓', 'past')).join('')}${rest.map((s, i) => node(s, i + 1, 'rest')).join('')}</svg>
+    <p class="muted">${t('routeNote')}</p>
+    <p><b>${t('quiet')}</b></p></section>`;
+}
+
+const navBtn = id => `<button data-nav="${id}" aria-expanded="${S.nav === id}">${t('nav')}</button>`;
+const navPanel = (id, name, from, n) => S.nav === id ? `<p class="mock" role="status">${t('navMock', { from, name, n })}</p>` : '';
+
+// 직원에게 보여 줄 문장은 화면 언어와 상관없이 한국어다.
+const PAY_KO = { alipay: '알리페이로', wechat: '위챗페이로', card: '카드로', cash: '현금으로' };
+function menuDetails(s) {
+  const pay = s.pay.find(p => S.cond.pay.includes(p));
+  return `<details><summary>${t('payPrice')}</summary><div class="stack">
+    <p>${t('payable', { x: list(s.pay) })}</p>
+    ${s.menu.map(m => `<div class="menu"><p><b>${esc(m.name)}</b> ${t('won', { n: m.price.toLocaleString('en-US') })}<br>${m.ok ? `<span lang="zh-CN">${esc(m.zh)}</span>` : `<span class="muted">${t('zhPending')}</span>`}</p>
+      <p class="say" lang="ko">“${esc(m.name)} ${s.cat === 'craft' ? '체험하고 싶어요' : '하나 주세요'}.${pay ? ` ${PAY_KO[pay]} 결제할게요.` : ''}”</p></div>`).join('')}
+    <p class="muted">${t('showStaff')}</p></div></details>`;
 }
 
 function storeCard(stop, i) {
-  const s = storeOf(stop.id);
-  return `<section class="card stack" data-stop="${s.id}">
-    <p class="muted">${t('walkMin', { n: stop.walk })}</p>
-    <p><b>${i + 1}. ${nameOf(s.id)}</b> ${stop.extra ? `<span class="tag">${t('extra')}</span>` : ''}<br>${Planner.hm(stop.arrive)}–${Planner.hm(stop.depart)}</p>
+  const s = storeOf(stop.id), before = i ? nameOf(S.plan.stops[i - 1].id) : S.visited.length ? nameOf(S.visited.at(-1).id) : t('station');
+  return `<section class="card stack store" data-stop="${s.id}">
+    <div><h3>${i + 1}. ${nameOf(s.id)}</h3>
+      ${stop.extra ? `<span class="tag">${t('extra')}</span>` : ''}${s.wait ? `<span class="tag wait">${t('wait')}</span>` : ''}</div>
+    <p>${Planner.hm(stop.arrive)}–${Planner.hm(stop.depart)} · ${t('walkMin', { n: stop.walk })}</p>
     <p class="muted">${reason(s, stop.extra)}</p>
-    ${s.menu ? `<details><summary>${t('payPrice')}</summary><p>${list(s.pay)}</p>${s.menu.map(m => `<p>${esc(m.name)}${m.ok ? ` (${esc(m.zh)})` : ''} ${t('won', { n: m.price.toLocaleString() })}</p>`).join('')}</details>` : ''}
-    <button data-visit="${s.id}">${t('visited')}</button></section>`;
+    ${s.coupon ? `<p class="coupon">${t('coupon', { x: esc(s.coupon[I18n.lang]) })}</p>` : ''}
+    ${s.menu ? menuDetails(s) : `<p class="muted">${t('refundNote')}</p>`}
+    <div class="chips two"><button data-visit="${s.id}" aria-label="${nameOf(s.id)} ${t('visited')}">${t('visited')}</button>${navBtn(s.id)}</div>
+    ${navPanel(s.id, nameOf(s.id), before, stop.walk)}</section>`;
 }
 const visitedCards = () => S.visited.map(v => `<section class="card done" data-done="${v.id}">✓ <b>${nameOf(v.id)}</b> ${t('visited')} ${Planner.hm(v.depart)}</section>`).join('');
 
+function homeCard(n, time, from) {
+  return `<section class="card stack"><div><h3>${t('backStop', { time: Planner.hm(time) })}</h3>
+    <p>${t('walkMin', { n })} · ${t('spareLeft', { n: Math.max(0, leaveAt() - time) })}</p></div>
+    <p class="muted">${t('noGuarantee')}</p>${navBtn('home')}${navPanel('home', t('station'), from, n)}</section>`;
+}
 function resultView() {
-  const p = S.plan, stores = S.visited.filter(v => v.id !== 'r').length;
+  const p = S.plan, stores = storesDone();
   let h = stickyCard();
   if (S.notice) h += `<section class="card notice" role="status">${S.notice.map(([k, v]) => `<p>${t(k, typeof v === 'function' ? v() : v)}</p>`).join('')}</section>`;
   if (!stores && (!p || !p.storeCount)) h += noCourseBox();
   else if (!p) h += `<section class="card notice">${t(stores >= Planner.MAX_STORES ? 'allDone' : 'noMore')}</section>`;
   else if (S.cond.interest.length && !p.hits && p.storeCount && !S.visited.some(v => S.cond.interest.includes(storeOf(v.id).cat))) h += `<section class="card notice">${t('onlyExtra')}</section>`;
+  if (p || S.visited.length) h += diagram();
   h += visitedCards();
-  if (p) h += p.stops.map(storeCard).join('') + `<section class="card"><p class="muted">${t('walkMin', { n: p.back })}</p>
-    <p><b>${t('backStop', { time: Planner.hm(p.end) })}</b><br>${t('spareLeft', { n: leaveAt() - p.end })}</p>
-    <p class="muted">${t('quiet')} ${t('noGuarantee')}</p></section>`;
+  if (p) h += p.stops.map(storeCard).join('') + homeCard(p.back, p.end, nameOf(p.stops.at(-1).id));
+  else h += homeCard(Planner.walk(pos(), Data.HOME), now() + Planner.walk(pos(), Data.HOME), S.visited.length ? nameOf(S.visited.at(-1).id) : t('station'));
   return h + afterChat() + condView() + `<button data-act="reset">${t('restart')}</button>`;
 }
 

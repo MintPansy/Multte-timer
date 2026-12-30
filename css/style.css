@@ -72,3 +72,27 @@ details summary { cursor: pointer; min-height: 44px; padding: 10px 0; color: var
 .answer .me { margin-left: 0 }
 .answer button { flex: none }
 #chat { margin: 24px 0 }
+h3 { margin: 0; font-size: 18px }
+.sticky { padding: 12px 16px }
+.sticky button { color: var(--navy) }
+.status { border-radius: 8px; padding: 2px 10px; background: #fff; color: var(--navy) }
+.status.hurry { background: var(--orange); color: #fff }
+.status.return { background: var(--red); color: #fff }
+.sticky .row > :last-child { flex: 0 1 auto; text-align: right }
+.store.stack > * + * { margin-top: 8px }
+.tag { margin: 4px 6px 0 0 }
+.tag.wait { border-color: var(--navy); color: var(--navy) }
+.coupon { border-left: 4px solid var(--orange); padding-left: 8px }
+.menu { border-top: 1px solid var(--line); padding-top: 8px }
+.say { background: #f7f2ec; border-radius: 8px; padding: 8px; font-weight: 600 }
+.two > button { flex: 1 }
+.mock { background: #f7f2ec; border-radius: 8px; padding: 8px }
+.map { display: block; width: 100%; max-width: 340px; margin-inline: auto }
+.map text { font-size: 16px; font-weight: 700; text-anchor: middle; fill: #fff }
+.map rect { fill: var(--navy) }
+.map circle.rest { fill: var(--orange) }
+.map circle.past { fill: var(--gray) }
+.map polyline { fill: none; stroke-width: 3 }
+.map polyline.rest { stroke: var(--orange) }
+.map polyline.past { stroke: var(--gray); stroke-dasharray: 5 5 }
+@media (min-width: 700px) { .phone { border: 10px solid #14212b; border-radius: 36px; margin: 16px auto; background: var(--bg) } }
