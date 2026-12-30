@@ -124,6 +124,9 @@ h3 { margin: 0; font-size: 18px }
 .wide { width: 100%; min-height: 60px; font-size: 18px; font-weight: 700 }
 .merchant input { min-height: 56px; font-size: 18px; scroll-margin-block: 24px 160px }
 .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
+#report table { width: 100%; border-collapse: collapse }
+#report th, #report td { padding: 8px 4px; border-bottom: 1px solid var(--line); text-align: right }
+#report th:first-child { text-align: left }
 .confirm { position: sticky; bottom: 0; background: var(--bg); padding: 12px 0; border-top: 1px solid var(--line); margin-top: 12px }
 .confirm p { margin-bottom: 8px }
 .lang button { padding: 8px 10px }

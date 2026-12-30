@@ -38,6 +38,14 @@
       menu: [{ name: '감귤 향초', zh: '柑橘香薰蜡烛', en: 'Tangerine scented candle', ja: 'みかんアロマキャンドル', price: 9000, ok: true }], coupon: null }
   ];
   const REFUND = { id: 'r', area: 'chilseong', cat: 'refund', name: { ko: '환급 창구 (위치 예시)', zh: '退税柜台（位置为示例）', en: 'Tax refund counter (sample location)', ja: '免税払い戻しカウンター（位置は例）' }, x: 6, y: 4, stay: 10 };
-  const api = { HOME, STORES, REFUND };
+  // 카페 A 사장님 리포트의 예시 숫자 (최근 7일). 실제 집계가 아니고 추천 계산에도 쓰지 않는다.
+  // cond: 손님이 고른 조건 / shown: 코스에 나온 횟수 / visited: 방문 완료 횟수. 첫 줄을 요약 문장에 쓴다.
+  const REPORT = [
+    { cond: 'cafe', shown: 42, visited: 9 },
+    { cond: 'alipay', shown: 31, visited: 7 },
+    { cond: 'card', shown: 18, visited: 4 },
+    { cond: 'longwalk', shown: 12, visited: 3 }
+  ];
+  const api = { HOME, STORES, REFUND, REPORT };
   if (typeof module !== 'undefined') module.exports = api; else root.Data = api;
 })(this);

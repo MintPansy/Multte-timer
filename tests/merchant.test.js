@@ -51,3 +51,9 @@ test('영어·일본어가 없던 예전 저장 값도 읽고 빈 번역으로 �
   const v = M.load(s, base);
   assert.equal(v.closed, true); assert.equal(v.menu[0].en, ''); assert.equal(v.menu[0].price, 100);
 });
+
+test('리포트 예시: 방문은 노출보다 많지 않다', () => {
+  const { REPORT } = require('../js/data.js');
+  assert.ok(REPORT.length);
+  for (const r of REPORT) assert.ok(r.visited <= r.shown, r.cond);
+});

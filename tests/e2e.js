@@ -153,6 +153,9 @@ const scenarios = {
     const enter = async () => { await m.goto(p.url()); await m.click('[data-tab=M]'); };
     const ok = async () => assert.deepEqual(await m.evaluate(audit), []);
     await enter(); await ok();
+    const report = await m.innerText('#report');
+    for (const x of ['우리 가게 리포트 (최근 7일 · 예시 데이터)', "'카페'를 고른 손님에게 42번 추천됐어요.", '노출은 방문과 달라요. 다른 가게 순위는 보여주지 않아요.']) assert.ok(report.includes(x), x);
+    assert.deepEqual(await m.locator('#report tbody tr').first().locator('th, td').allInnerTexts(), ['카페', '42번', '9번']);
     assert.equal(await m.locator('#demo button').count(), 0);
     await m.fill('#m-price0', ''); await m.click('[data-m=confirm]');
     assert.match(await m.textContent('#e-price0'), /숫자/);
