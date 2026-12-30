@@ -14,5 +14,6 @@ function welcomeView() {
   const enter = (tab, cls, icon, label) => `<button class="enter ${cls}" data-tab="${tab}"><span aria-hidden="true">${icon}</span><b>${label}</b><span aria-hidden="true">→</span></button>`;
   return `<div class="welcome"><div class="intro">${LOGO}<h1>${wordmark}</h1><p>${t('tagline')}</p></div>
     <div class="stack">${enter('T', 'primary', '🧳', t('asCustomer'))}${enter('M', '', '🏪', t('asOwner'))}</div>
-    <p class="muted">${t('welcomeNote')}</p>${langBar()}</div>`;
+    <p class="muted">${t('welcomeNote')}</p>
+    <p class="muted" id="ai-status">${t('aiNote')}</p>${langBar()}</div>`;
 }

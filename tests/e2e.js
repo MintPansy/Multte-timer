@@ -45,7 +45,8 @@ const scenarios = {
     assert.ok((await p.stops()).includes('r'));
     const reasons = await p.locator('.store').allTextContents();
     assert.ok(reasons.every(x => !/알리페이 결제 가능|현금 결제 가능/.test(x)));
-    assert.equal(await p.locator('.phone [data-act=demo]').count(), 0);
+    assert.deepEqual(await p.$$eval('#app > *', l => l.slice(0, 3).map(e => e.id || e.className)), ['sticky', 'demo-tool', 'timeline'].map((x, i) => i === 2 ? 'card stack' : x), '출발 카드, 시연 도구, 지도 순서');
+    assert.equal(await p.locator('#late').count(), 0, '기본은 접힘');
 
     const [first, ...rest] = await p.stops();
     await p.click(`[data-visit=${first}]`);
@@ -66,7 +67,8 @@ const scenarios = {
     assert.equal(await p.locator('#demo button').count(), 0);
     for (const l of ['zh', 'en', 'ja', 'ko']) {
       await p.click(`[data-lang=${l}]`); await p.ok();
-      const [lang, last] = await p.evaluate(() => [document.querySelector('.lang').getBoundingClientRect(), document.querySelector('.welcome > .muted').getBoundingClientRect()].map(r => [r.top, r.bottom]));
+      assert.ok(await p.evaluate(l => { const e = document.querySelector('#ai-status'); return e.textContent === I18n.dict[l].aiNote && e.previousElementSibling.textContent === I18n.dict[l].welcomeNote; }, l), l + ': AI 안내가 예시 데이터 안내 바로 아래');
+      const [lang, last] = await p.evaluate(() => [document.querySelector('.lang').getBoundingClientRect(), document.querySelector('#ai-status').getBoundingClientRect()].map(r => [r.top, r.bottom]));
       assert.ok(lang[0] >= last[1] && lang[1] <= 740, l + ': 스크롤 없이 화면 맨 아래에 보인다');
     }
     assert.equal(new Set(await p.$$eval('.lang button', l => l.map(b => b.getBoundingClientRect().top))).size, 1, '언어 버튼이 한 줄');
@@ -179,13 +181,13 @@ const scenarios = {
     assert.equal(await m.inputValue('#m-price0'), '4500');
   },
   async '시연 설정: 지연 시간을 숫자로 쓰고 고치기'(p) {
-    assert.equal(await p.locator('#demo button').count(), 1);
-    await p.click('[data-act=demo]'); await p.ok();
-    assert.ok(await p.isDisabled('#late'), '코스가 나오기 전에는 쓸 수 없다');
-    await p.click('[data-act=time]'); await p.fill('#dl', '15:00'); await p.click('[data-act=chat]');
+    const hidden = async () => assert.equal(await p.locator('[data-act=demo]').count(), 0, '결과 화면에만 보인다');
+    await hidden();
+    await p.click('[data-act=time]'); await p.fill('#dl', '15:00'); await hidden(); await p.click('[data-act=chat]'); await hidden();
     await p.click('[data-opt=cafe]'); await p.click('[data-opt=souvenir]');
     for (let i = 0; i < 3; i++) await p.click('[data-act=next]');
     await p.click('[data-opt=no]');
+    assert.match(await p.textContent('[data-act=demo]'), /시연용: 지연 시간 입력/);
     const left = async () => +(await p.textContent('#sticky')).match(/출발까지 (\d+)분/)[1];
     const original = await p.innerText('.timeline');
     // 20을 10으로 고치면 30분이 아니라 10분 지연이고, 처음부터 10을 쓴 결과와 같다.
@@ -208,6 +210,14 @@ const scenarios = {
     // 방문하면 그때까지의 지연은 확정되고 다음 지연은 새로 센다.
     await p.delay(10); await p.locator('[data-visit]').first().click(); const after = await left();
     assert.equal(await p.inputValue('#late'), ''); await p.delay(10); assert.equal(await left(), after - 10);
+    await p.delay('');
+    const before = await left();
+    await p.click('[data-late]'); await p.click('[data-late]'); assert.equal(await p.inputValue('#late'), '130');
+    assert.match(await p.locator('#demo-tool + .notice').textContent(), /130분 늦어졌어요/); assert.ok(before > 0);
+    assert.ok(/출발 시각이 지났어요|출발까지/.test(await p.textContent('#sticky'))); await p.ok();
+    await p.evaluate(() => scrollTo(0, 600));
+    const top = s => p.$eval(s, e => e.getBoundingClientRect().top);
+    assert.ok(await top('#sticky') >= 0 && await top('#demo-tool') < 0, '출발 카드만 고정된다');
     await p.click('[data-act=demo]'); assert.equal(await p.locator('#late').count(), 0);
     for (const width of [1000, 1280, 1920]) {
       await p.setViewportSize({ width, height: 900 }); await p.ok();
