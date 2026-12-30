@@ -12,7 +12,7 @@ const QS = [
 ];
 const answerOf = key => key === 'refund' ? t(S.cond.refund ? 'yes' : 'no') : list(S.cond[key]) || t('none');
 
-const header = () => `<header><h1 lang="ko">${t('title')}</h1><p>${t('tagline')}</p></header>`;
+const header = () => `<header><h1 class="brand-name" lang="ko">${I18n.brandName}</h1><p>${t('tagline')}</p></header>`;
 
 function introView() {
   return header() + `<section class="card stack">

@@ -198,11 +198,10 @@ function renderAroundTool() {
 }
 function render() {
   document.documentElement.lang = I18n.code;
-  document.title = t('title');
+  document.title = I18n.brandName;
   document.body.classList.toggle('start', tab === 'W');
   $('#hero').innerHTML = heroView();
-  $('#demo').innerHTML = tab === 'W' ? '' : `<p class="muted">${t(S.clock === 'live' ? 'sampleLive' : 'sample')}</p>`;
-  $('#app').innerHTML = tab === 'W' ? welcomeView() : tab === 'T' ? touristView() + langBar() : merchantView();
+  $('#app').innerHTML = tab === 'W' ? welcomeView() : tab === 'T' ? touristView() + langBar() + (S.step === 'intro' ? `<p class="muted" id="sample-note">${t('sample')}</p>` : '') : merchantView();
 }
 const showLastMessage = () => $('[role=log]').lastElementChild.scrollIntoView({ block: 'center' });
 

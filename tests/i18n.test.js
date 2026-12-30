@@ -1,9 +1,14 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { dict, } = require('../js/i18n.js');
+const { dict, brandName } = require('../js/i18n.js');
 const { STORES, REFUND } = require('../js/data.js');
 const { parse } = require('../js/chat.js');
 const vars = s => (s.match(/\{\w+\}/g) || []).sort().join();
+
+test('서비스명은 모든 언어에서 동일하다', () => {
+  assert.equal(brandName, '물때타이머');
+  for (const l of ['ko', 'zh', 'en', 'ja']) assert.equal(dict[l].title, '물때타이머');
+});
 
 for (const l of ['zh', 'en', 'ja']) test(`${l} 문구의 키와 자리표시가 한국어와 같다`, () => {
   assert.deepEqual(Object.keys(dict[l]).sort(), Object.keys(dict.ko).sort());

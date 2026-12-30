@@ -64,7 +64,7 @@ const scenarios = {
   },
   async '시작 화면: 고객·점장 입장과 맨 아래 언어 선택'(p) {
     await p.click('[data-act=home]');
-    assert.equal(await p.locator('#demo button').count(), 0);
+    assert.equal(await p.locator('#sample-note').count(), 0);
     for (const l of ['zh', 'en', 'ja', 'ko']) {
       await p.click(`[data-lang=${l}]`); await p.ok();
       assert.ok(await p.evaluate(l => { const e = document.querySelector('#ai-status'); return e.textContent === I18n.dict[l].aiNote && e.previousElementSibling.textContent === I18n.dict[l].welcomeNote; }, l), l + ': AI 안내가 예시 데이터 안내 바로 아래');
@@ -75,7 +75,11 @@ const scenarios = {
     await p.click('text=점장으로 시작하기'); assert.match(await p.textContent('h1'), /카페 A 사장님/); await p.ok();
     await p.click('[data-act=home]'); await p.click('text=고객으로 시작하기');
     assert.equal(await p.locator('[data-act=time]').count(), 1);
+    assert.deepEqual(await p.$$eval('#app > *', l => l.slice(-2).map(e => e.id || e.className)), ['lang', 'sample-note']);
+    assert.equal(await p.textContent('#sample-note'), '예시 데이터 · 가상 상호');
+    await p.click('[data-act=time]'); assert.equal(await p.locator('#sample-note').count(), 0, '첫 화면에 한 번만');
     assert.ok(await p.evaluate(() => document.querySelector('.lang') === document.querySelector('#app').lastElementChild));
+    await p.click('[data-act=intro]');
     await p.setViewportSize({ width: 1280, height: 800 }); await p.click('[data-act=home]'); await p.ok();
     assert.ok(await p.locator('#hero').isVisible());
   },
@@ -159,7 +163,7 @@ const scenarios = {
     const report = await m.innerText('#report');
     for (const x of ['우리 가게 리포트 (최근 7일 · 예시 데이터)', "'카페'를 고른 손님에게 42번 추천됐어요.", '노출은 방문과 달라요. 다른 가게 순위는 보여주지 않아요.']) assert.ok(report.includes(x), x);
     assert.deepEqual(await m.locator('#report tbody tr').first().locator('th, td').allInnerTexts(), ['카페', '42번', '9번']);
-    assert.equal(await m.locator('#demo button').count(), 0);
+    assert.equal(await m.locator('#sample-note').count(), 0);
     await m.fill('#m-price0', ''); await m.click('[data-m=confirm]');
     assert.match(await m.textContent('#e-price0'), /숫자/);
     assert.equal(await m.evaluate(() => localStorage.getItem(Merchant.KEY)), null);
