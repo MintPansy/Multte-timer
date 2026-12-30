@@ -45,15 +45,15 @@ const scenarios = {
     assert.ok((await p.stops()).includes('r'));
     const reasons = await p.locator('.store').allTextContents();
     assert.ok(reasons.every(x => !/알리페이 결제 가능|현금 결제 가능/.test(x)));
-    assert.equal(await p.locator('.phone [data-act=delay]').count(), 0);
+    assert.equal(await p.locator('.phone [data-act=demo]').count(), 0);
 
     const [first, ...rest] = await p.stops();
     await p.click(`[data-visit=${first}]`);
     assert.deepEqual(await p.stops(), rest);
-    await p.delay();
+    await p.delay(20);
     assert.deepEqual(await p.stops(), rest);
     assert.equal(await p.locator(`[data-done=${first}]`).count(), 1);
-    for (let i = 0; i < 9; i++) await p.delay();
+    await p.delay(200);
     assert.equal((await p.stops()).length, 0);
     assert.match(await p.textContent('#sticky'), /바로 복귀/);
     assert.equal(await p.locator(`[data-done=${first}]`).count(), 1);
@@ -104,7 +104,7 @@ const scenarios = {
     await p.click('[data-opt=no]');
     const [first, ...rest] = await p.stops();
     assert.ok(rest.length);
-    await p.click(`[data-visit=${first}]`); await p.delay();
+    await p.click(`[data-visit=${first}]`); await p.delay(20);
     const now = await p.stops(), gone = rest.filter(s => !now.includes(s));
     assert.ok(gone.length); assert.equal(await p.locator(`[data-done=${first}]`).count(), 1);
     const note = await p.locator('.notice').first().innerText();
@@ -177,21 +177,43 @@ const scenarios = {
     await m.click('[data-m=reset]'); await enter();
     assert.equal(await m.inputValue('#m-price0'), '4500');
   },
-  async '시연 설정: 지연 시간을 골라 적용'(p) {
+  async '시연 설정: 지연 시간을 숫자로 쓰고 고치기'(p) {
     assert.equal(await p.locator('#demo button').count(), 1);
     await p.click('[data-act=demo]'); await p.ok();
-    assert.ok(await p.isDisabled('[data-act=delay]'), '코스가 나오기 전에는 적용할 수 없다');
-    await p.click('[data-delay="40"]'); await p.toResult(['cafe']);
-    assert.match(await p.textContent('#sticky'), /출발까지 220분/);
-    await p.click('[data-act=delay]');
-    assert.match(await p.textContent('#sticky'), /출발까지 180분/);
-    assert.match(await p.locator('.notice').first().textContent(), /40분 늦어졌어요/); await p.ok();
-    await p.click('[data-act=demo]'); assert.equal(await p.locator('[data-act=delay]').count(), 0);
+    assert.ok(await p.isDisabled('#late'), '코스가 나오기 전에는 쓸 수 없다');
+    await p.click('[data-act=time]'); await p.fill('#dl', '15:00'); await p.click('[data-act=chat]');
+    await p.click('[data-opt=cafe]'); await p.click('[data-opt=souvenir]');
+    for (let i = 0; i < 3; i++) await p.click('[data-act=next]');
+    await p.click('[data-opt=no]');
+    const left = async () => +(await p.textContent('#sticky')).match(/출발까지 (\d+)분/)[1];
+    const original = await p.innerText('.timeline');
+    // 20을 10으로 고치면 30분이 아니라 10분 지연이고, 처음부터 10을 쓴 결과와 같다.
+    await p.delay(10); const ten = await p.innerText('.phone'); assert.equal(await left(), 90);
+    await p.delay(20); assert.equal(await left(), 80);
+    assert.match(await p.locator('.notice').first().textContent(), /20분 늦어졌어요.*빠진 곳/s);
+    await p.delay(10); assert.equal(await left(), 90); assert.equal(await p.innerText('.phone'), ten);
+    // 한 글자씩 써도 마지막 숫자만 남고 입력 칸이 유지된다.
+    await p.fill('#late', ''); await p.type('#late', '20'); assert.equal(await left(), 80);
+    assert.equal(await p.evaluate(() => document.activeElement.id), 'late');
+    for (const bad of ['-5', 'abc', '999']) {
+      await p.fill('#late', bad); assert.equal(await left(), 80); assert.match(await p.textContent('#late-note'), /0~300/);
+    }
+    await p.ok();
+    await p.fill('#late', ''); assert.equal(await left(), 100); assert.equal(await p.innerText('.timeline'), original, '지우면 원래 코스');
+    // 지연 중에 조건을 바꾼 뒤 고쳐도 더해지지 않는다.
+    await p.delay(20); await p.click('[data-quick=crowd]'); await p.delay(10); assert.equal(await left(), 90);
+    assert.equal(await p.locator('.wait').count(), 0);
+    await p.delay('');
+    // 방문하면 그때까지의 지연은 확정되고 다음 지연은 새로 센다.
+    await p.delay(10); await p.locator('[data-visit]').first().click(); const after = await left();
+    assert.equal(await p.inputValue('#late'), ''); await p.delay(10); assert.equal(await left(), after - 10);
+    await p.click('[data-act=demo]'); assert.equal(await p.locator('#late').count(), 0);
     for (const width of [1000, 1280, 1920]) {
       await p.setViewportSize({ width, height: 900 }); await p.ok();
       assert.ok(await p.locator('#hero').isVisible(), '서비스 화면에서도 왼쪽 소개 유지');
       const gap = await p.evaluate(() => innerWidth - document.querySelector('#app').getBoundingClientRect().right);
-      assert.ok(gap >= width * .115, '오른쪽 여백');
+      assert.ok(gap >= width * .175, '오른쪽 여백');
+      assert.ok(await p.evaluate(() => { const h = document.querySelector('#hero'); return h.scrollWidth <= h.clientWidth && document.querySelector('.brand span').getClientRects().length === 1; }), width + ': 왼쪽 소개가 잘리거나 줄바꿈되지 않는다');
     }
   },
   async '실제 시각과 저장소 차단'(p) {
@@ -231,7 +253,7 @@ for (const [lang, code] of [['zh', 'zh-CN'], ['en', 'en'], ['ja', 'ja']]) scenar
   await p.fill('#msg', '??'); await p.press('#msg', 'Enter');
   await p.locator('[data-nav]').first().click(); await clean();
   await p.locator('[data-visit]').first().click(); await clean();
-  for (let i = 0; i < 9; i++) await p.delay();
+  await p.delay(200);
   await clean();
   assert.equal(await p.getAttribute('html', 'lang'), code);
   await p.reload(); await p.click('[data-tab=T]'); assert.equal(await p.getAttribute('html', 'lang'), code);
@@ -252,9 +274,9 @@ for (const [lang, code] of [['zh', 'zh-CN'], ['en', 'en'], ['ja', 'ja']]) scenar
     await p.route(u => !u.href.startsWith(base), r => r.abort());   // 글꼴 CDN 없이도 동작해야 한다
     p.stops = () => p.$$eval('[data-stop]', l => l.map(e => e.dataset.stop));
     p.ok = async () => assert.deepEqual(await p.evaluate(audit), []);
-    p.delay = async () => {
-      if (!await p.locator('[data-act=delay]').count()) await p.click('[data-act=demo]');
-      await p.click('[data-act=delay]');
+    p.delay = async n => {
+      if (!await p.locator('#late').count()) await p.click('[data-act=demo]');
+      await p.fill('#late', String(n));
     };
     p.toResult = async interests => {
       await p.click('[data-act=time]'); await p.click('[data-act=chat]');

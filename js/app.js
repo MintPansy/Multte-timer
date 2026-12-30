@@ -4,7 +4,7 @@ const storage = () => window.localStorage;
 const BASE_A = Data.STORES[0];
 
 const fresh = () => ({
-  step: 'intro', deadline: 17 * 60, travel: 20, clock: 'demo', shift: 0,
+  step: 'intro', deadline: 17 * 60, travel: 20, clock: 'demo', shift: 0, delay: 0, base: undefined,
   q: 0, edit: null, answered: false,
   cond: Planner.emptyCond(), visited: [], plan: null, shown: [], notice: null, nav: null, log: []
 });
@@ -24,7 +24,7 @@ const seoulNow = () => {
   const get = type => Number(p.find(x => x.type === type).value);
   return get('hour') * 60 + get('minute');
 };
-const now = () => (S.clock === 'live' ? seoulNow() : DEMO_NOW) + S.shift;
+const now = () => (S.clock === 'live' ? seoulNow() : DEMO_NOW) + S.shift + S.delay;
 const pos = () => S.visited.length ? storeOf(S.visited[S.visited.length - 1].id) : Data.HOME;
 const leaveAt = () => Planner.leaveAt(S.deadline, S.travel, S.cond);
 const planned = () => S.plan ? S.plan.stops.map(s => s.id) : [];
@@ -39,7 +39,7 @@ function statusNow() {
 // 남은 코스만 다시 짠다. keep이면 지금 코스에 있던 가게를 우선한다. 빠진 가게 id를 돌려준다.
 function replan(keep) {
   const before = planned();
-  S.shown = [];
+  S.shown = []; S.base = undefined;
   S.plan = Planner.plan(ctx({ prefer: keep ? before : [] }));
   const after = planned();
   return before.filter(id => !after.includes(id) && !S.visited.some(v => v.id === id));
@@ -52,6 +52,8 @@ const extraStop = () => Planner.addOne(ctx(), planned());
 
 function visit(id) {
   const s = storeOf(id);
+  // 방문하면 그때까지의 지연은 지나간 시간이 된다. 다음 지연은 0부터 새로 쓴다.
+  S.shift += S.delay; S.delay = 0;
   // 시연 시각은 그 가게를 다녀온 만큼 앞으로 간다. 실제 시각은 그대로 쓴다.
   if (S.clock === 'demo') S.shift += Planner.walk(pos(), s) + s.stay;
   S.visited.push({ id, depart: now() });
@@ -59,10 +61,18 @@ function visit(id) {
   S.notice = null;
   replan(true);
 }
-function delay() {
-  const n = demo.min;
-  S.shift += n;
-  S.notice = [['delayed', { n }], ...droppedNote(replan(true))];
+/* 지연은 '모두 몇 분'으로 다룬다. 다시 쓰면 더하지 않고, 지연 전 코스(S.base)에서 새로 계산한다.
+   0이면 지연 전 코스로 돌아간다. */
+function setDelay(n) {
+  let base = S.delay ? S.base : S.plan;
+  if (base === undefined) {   // 지연 중에 조건이 바뀌었으면 지연이 없는 코스를 다시 구한다.
+    S.delay = 0;
+    base = Planner.plan(ctx({ prefer: planned() }));
+  }
+  S.delay = n; S.plan = base;
+  const gone = n || S.clock === 'live' ? replan(true) : [];
+  S.base = base;
+  S.notice = [n ? ['delayed', { n }] : ['delayOff'], ...droppedNote(gone)];
 }
 function showResult(note) {
   S.answered = true; S.edit = null; S.step = 'result';
@@ -94,7 +104,7 @@ const catStop = cat => S.plan && S.plan.stops.find(s => storeOf(s.id).cat === ca
 function tryCond(cond, ok = () => true) {
   const p = Planner.plan(ctx({ prefer: planned(), cond, leaveAt: Planner.leaveAt(S.deadline, S.travel, cond) }));
   if (!ok(p)) return false;
-  S.cond = cond; S.plan = p; S.shown = []; S.notice = null;
+  S.cond = cond; S.plan = p; S.shown = []; S.base = undefined; S.notice = null;
   return true;
 }
 const intents = {
@@ -145,7 +155,7 @@ const intents = {
     const shown = [...S.shown, S.plan.key];
     const p = Planner.plan(ctx({ exclude: shown }));
     S.notice = null;
-    if (p?.storeCount && (p.hits || !S.plan.hits)) { S.plan = p; S.shown = shown; bot('a_other'); }
+    if (p?.storeCount && (p.hits || !S.plan.hits)) { S.plan = p; S.shown = shown; S.base = undefined; bot('a_other'); }
     else { replan(false); bot('a_otherNone'); }
   }
 };
@@ -168,13 +178,15 @@ function setLang(v) {
 const langBar = () => `<div class="lang" role="group" aria-label="언어 / 语言 / Language / 言語">
   ${[['ko', 'ko', '한국어'], ['zh', 'zh-CN', '简体中文'], ['en', 'en', 'English'], ['ja', 'ja', '日本語']].map(([v, code, label]) => toggle(`data-lang="${v}" lang="${code}"`, I18n.lang === v, label)).join('')}</div>`;
 const $ = s => document.querySelector(s);
-// 시연 설정: 버튼을 누르면 몇 분 늦을지 고르고 적용한다.
-const demo = { open: false, min: 20 };
-const demoView = () => `<button data-act="demo" aria-expanded="${demo.open}">${t('delayBtn', { n: demo.min })} ${demo.open ? '▴' : '▾'}</button>
-  ${demo.open ? `<div class="card stack"><p><b>${t('demoAsk')}</b></p>
-    <div class="chips">${[10, 20, 30, 40].map(n => toggle(`data-delay="${n}"`, demo.min === n, t('min', { n }))).join('')}</div>
-    <button class="primary" data-act="delay" ${S.step === 'result' ? '' : 'disabled'}>${t('demoApply', { n: demo.min })}</button>
-    ${S.step === 'result' ? '' : `<p class="muted">${t('demoHint')}</p>`}</div>` : ''}`;
+// 시연 설정: 늦은 시간을 숫자로 쓰면 바로 반영한다.
+const demo = { open: false };
+const MAX_DELAY = 300;
+const parseDelay = v => { const s = v.trim(); return s === '' ? 0 : /^\d{1,3}$/.test(s) && +s <= MAX_DELAY ? +s : null; };
+const demoLabel = () => `${S.delay ? t('delayBtn', { n: S.delay }) : t('delaySet')} ${demo.open ? '▴' : '▾'}`;
+const demoView = () => `<button data-act="demo" aria-expanded="${demo.open}">${demoLabel()}</button>
+  ${demo.open ? `<div class="card stack"><p><label for="late"><b>${t('demoAsk')}</b></label></p>
+    <input id="late" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="${t('demoEx')}" value="${S.delay || ''}" aria-describedby="late-note" ${S.step === 'result' ? '' : 'disabled'}>
+    <p id="late-note" class="muted" role="status">${t(S.step === 'result' ? 'demoNote' : 'demoHint')}</p></div>` : ''}`;
 function render() {
   document.documentElement.lang = I18n.code;
   document.title = t('title');
@@ -202,8 +214,7 @@ const acts = {
     S.cond = add.cond;
     replan(true);
     S.notice = [['moreAdded', () => ({ name: nameOf(add.id) })]];
-  },
-  delay
+  }
 };
 
 const merchantActs = {
@@ -239,7 +250,6 @@ document.addEventListener('click', e => {
   const d = b.dataset, before = S.step + tab;
   if (d.tab) { tab = d.tab; M.msg = ''; }
   else if (d.lang) setLang(d.lang);
-  else if (d.delay) demo.min = +d.delay;
   else if (d.travel) S.travel = +d.travel;
   else if (d.clock) S.clock = d.clock;
   else if (d.opt) choose(d.q, d.opt);
@@ -253,13 +263,13 @@ document.addEventListener('click', e => {
   else if (d.act) acts[d.act]();
   else return;
   render();
-  if (d.delay || d.act === 'demo') return $(d.delay ? `[data-delay="${d.delay}"]` : '[data-act=demo]').focus();
+  if (d.act === 'demo') return ($('#late:enabled') || $('[data-act=demo]')).focus();
   if (d.lang) return $(`[data-lang=${d.lang}]`).focus();
   if (d.quick) return showLastMessage();
   if (d.edit) return $(`[data-q=${d.edit}]`).scrollIntoView({ block: 'center' });
   if (d.mpay || d.m === 'closed') $(d.mpay ? `[data-mpay=${d.mpay}]` : '[data-m=closed]').focus();
   if (d.m === 'confirm') $('[aria-invalid=true]')?.focus();
-  if (before !== S.step + tab || ['delay', 'recalc', 'more'].includes(d.act) || d.visit || d.relax) scrollTo(0, 0);
+  if (before !== S.step + tab || ['recalc', 'more'].includes(d.act) || d.visit || d.relax) scrollTo(0, 0);
   if (S.step === 'chat' && tab === 'T' && !S.edit && !d.opt) scrollTo(0, document.body.scrollHeight);
 });
 document.addEventListener('input', e => {
@@ -267,6 +277,17 @@ document.addEventListener('input', e => {
   if (el.id === 'dl') {
     S.deadline = Planner.toMin(el.value);
     $('#usable').innerHTML = usableBox();
+  }
+  if (el.id === 'late') {
+    const n = parseDelay(el.value), note = $('#late-note');
+    el.setAttribute('aria-invalid', n === null);
+    note.className = n === null ? 'err' : 'muted';
+    note.textContent = t(n === null ? 'demoBad' : 'demoNote', { n: MAX_DELAY });
+    if (n === null || n === S.delay) return;
+    setDelay(n);
+    // 입력 칸은 그대로 두고 나머지만 다시 그린다.
+    $('[data-act=demo]').textContent = demoLabel();
+    $('#app').innerHTML = touristView() + langBar();
   }
   if (el.dataset.field) M.draft.menu[+el.dataset.i][el.dataset.field] = el.value;
   if (el.dataset.field) { M.msg = ''; $('#mstatus').textContent = merchantStatus(); document.querySelectorAll(`[data-note$="${el.dataset.i}"]`).forEach(n => { n.textContent = trNote(n.dataset.note.slice(0, 2), +el.dataset.i); }); }
