@@ -182,18 +182,26 @@ const $ = s => document.querySelector(s);
 const demo = { open: false };
 const MAX_DELAY = 300;
 const parseDelay = v => { const s = v.trim(); return s === '' ? 0 : /^\d{1,3}$/.test(s) && +s <= MAX_DELAY ? +s : null; };
-const demoLabel = () => `${S.delay ? t('delayBtn', { n: S.delay }) : t('delaySet')} ${demo.open ? '▴' : '▾'}`;
-const demoView = () => `<button data-act="demo" aria-expanded="${demo.open}">${demoLabel()}</button>
-  ${demo.open ? `<div class="card stack"><p><label for="late"><b>${t('demoAsk')}</b></label></p>
-    <input id="late" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="${t('demoEx')}" value="${S.delay || ''}" aria-describedby="late-note" ${S.step === 'result' ? '' : 'disabled'}>
-    <p id="late-note" class="muted" role="status">${t(S.step === 'result' ? 'demoNote' : 'demoHint')}</p></div>` : ''}`;
+const demoView = () => `<section class="card stack demo-tool" id="demo-tool">
+  <button data-act="demo" aria-expanded="${demo.open}">${t('delaySet')} ${demo.open ? '▴' : '▾'}</button>
+  ${demo.open ? `<p><label for="late"><b>${t('demoAsk')}</b></label></p>
+    <div class="row"><input id="late" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="${t('demoEx')}" value="${S.delay || ''}" aria-describedby="late-note"><button data-late="130">${t('delayEx', { n: 130 })}</button></div>
+    <p id="late-note" class="muted" role="status">${t('demoNote')}</p>` : ''}</section>`;
+// 입력 중인 칸의 초점과 키보드를 지키려고 시연 도구는 두고 그 앞뒤만 다시 그린다.
+function renderAroundTool() {
+  const tool = $('#demo-tool'), next = document.createElement('div');
+  next.innerHTML = touristView() + langBar();
+  const nodes = [...next.children], at = nodes.findIndex(n => n.id === 'demo-tool');
+  [...tool.parentElement.children].forEach(n => { if (n !== tool) n.remove(); });
+  tool.before(...nodes.slice(0, at));
+  tool.after(...nodes.slice(at + 1));
+}
 function render() {
   document.documentElement.lang = I18n.code;
   document.title = t('title');
   document.body.classList.toggle('start', tab === 'W');
   $('#hero').innerHTML = heroView();
-  $('#demo').innerHTML = tab === 'W' ? '' : `${tab === 'T' ? demoView() : ''}
-    <p class="muted">${t(S.clock === 'live' ? 'sampleLive' : 'sample')}</p>`;
+  $('#demo').innerHTML = tab === 'W' ? '' : `<p class="muted">${t(S.clock === 'live' ? 'sampleLive' : 'sample')}</p>`;
   $('#app').innerHTML = tab === 'W' ? welcomeView() : tab === 'T' ? touristView() + langBar() : merchantView();
 }
 const showLastMessage = () => $('[role=log]').lastElementChild.scrollIntoView({ block: 'center' });
@@ -206,7 +214,7 @@ const acts = {
   edited() { S.edit = null; if (S.answered) showResult('changed'); },
   recalc() { S.notice = [['recalced'], ...droppedNote(replan(true))]; },
   home() { tab = 'W'; M.msg = ''; },
-  reset() { S = fresh(); tab = 'W'; },
+  reset() { S = fresh(); tab = 'W'; demo.open = false; },
   demo() { demo.open = !demo.open; },
   more() {
     const add = extraStop();
@@ -250,6 +258,7 @@ document.addEventListener('click', e => {
   const d = b.dataset, before = S.step + tab;
   if (d.tab) { tab = d.tab; M.msg = ''; }
   else if (d.lang) setLang(d.lang);
+  else if (d.late) setDelay(+d.late);
   else if (d.travel) S.travel = +d.travel;
   else if (d.clock) S.clock = d.clock;
   else if (d.opt) choose(d.q, d.opt);
@@ -263,7 +272,8 @@ document.addEventListener('click', e => {
   else if (d.act) acts[d.act]();
   else return;
   render();
-  if (d.act === 'demo') return ($('#late:enabled') || $('[data-act=demo]')).focus();
+  if (d.late) return $('[data-late]').focus();
+  if (d.act === 'demo') return ($('#late') || $('[data-act=demo]')).focus();
   if (d.lang) return $(`[data-lang=${d.lang}]`).focus();
   if (d.quick) return showLastMessage();
   if (d.edit) return $(`[data-q=${d.edit}]`).scrollIntoView({ block: 'center' });
@@ -285,9 +295,7 @@ document.addEventListener('input', e => {
     note.textContent = t(n === null ? 'demoBad' : 'demoNote', { n: MAX_DELAY });
     if (n === null || n === S.delay) return;
     setDelay(n);
-    // 입력 칸은 그대로 두고 나머지만 다시 그린다.
-    $('[data-act=demo]').textContent = demoLabel();
-    $('#app').innerHTML = touristView() + langBar();
+    renderAroundTool();
   }
   if (el.dataset.field) M.draft.menu[+el.dataset.i][el.dataset.field] = el.value;
   if (el.dataset.field) { M.msg = ''; $('#mstatus').textContent = merchantStatus(); document.querySelectorAll(`[data-note$="${el.dataset.i}"]`).forEach(n => { n.textContent = trNote(n.dataset.note.slice(0, 2), +el.dataset.i); }); }

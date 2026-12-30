@@ -186,7 +186,7 @@ function homeCard(n, time, from) {
 }
 function resultView() {
   const p = S.plan, stores = storesDone();
-  let h = stickyCard();
+  let h = stickyCard() + demoView();
   if (S.notice) h += `<section class="card notice" role="status">${S.notice.map(([k, v]) => `<p>${t(k, typeof v === 'function' ? v() : v)}</p>`).join('')}</section>`;
   if (!stores && (!p || !p.storeCount)) h += noCourseBox();
   else if (!p) h += `<section class="card notice">${t(stores >= Planner.MAX_STORES ? 'allDone' : Planner.diagnose(ctx()).options.length ? 'condDone' : 'noMore')}</section>`;
