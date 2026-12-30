@@ -54,7 +54,7 @@ const scenarios = {
     await p.delay(20);
     assert.deepEqual(await p.stops(), rest);
     assert.equal(await p.locator(`[data-done=${first}]`).count(), 1);
-    await p.delay(200);
+    await p.delay(200); await p.oneLine();
     assert.equal((await p.stops()).length, 0);
     assert.match(await p.textContent('#sticky'), /바로 복귀/);
     assert.equal(await p.locator(`[data-done=${first}]`).count(), 1);
@@ -268,7 +268,7 @@ for (const [lang, code] of [['zh', 'zh-CN'], ['en', 'en'], ['ja', 'ja']]) scenar
   await p.fill('#msg', '??'); await p.press('#msg', 'Enter');
   await p.locator('[data-nav]').first().click(); await clean();
   await p.locator('[data-visit]').first().click(); await clean();
-  await p.delay(200);
+  await p.delay(200); await p.oneLine();
   await clean();
   assert.equal(await p.getAttribute('html', 'lang'), code);
   await p.reload(); await p.click('[data-tab=T]'); assert.equal(await p.getAttribute('html', 'lang'), code);
@@ -289,6 +289,11 @@ for (const [lang, code] of [['zh', 'zh-CN'], ['en', 'en'], ['ja', 'ja']]) scenar
     await p.route(u => !u.href.startsWith(base), r => r.abort());   // 글꼴 CDN 없이도 동작해야 한다
     p.stops = () => p.$$eval('[data-stop]', l => l.map(e => e.dataset.stop));
     p.ok = async () => assert.deepEqual(await p.evaluate(audit), []);
+    // 출발 시각이 지나도 시각은 한 줄이고, 안내는 그 아래에 온다.
+    p.oneLine = async () => {
+      const r = await p.$eval('#sticky', e => { const b = e.querySelector('.big'), n = b.closest('.row').nextElementSibling; return { h: b.offsetHeight, below: n.getBoundingClientRect().top >= b.getBoundingClientRect().bottom - 1, clip: b.scrollWidth > b.clientWidth }; });
+      assert.ok(r.h <= 40 && r.below && !r.clip, '시각이 깨짐 ' + JSON.stringify(r));
+    };
     p.delay = async n => {
       if (!await p.locator('#late').count()) await p.click('[data-act=demo]');
       await p.fill('#late', String(n));

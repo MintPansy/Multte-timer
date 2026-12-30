@@ -98,7 +98,8 @@ function stickyCard() {
   const next = S.plan && S.plan.stops[0], left = leaveAt() - now(), st = statusNow();
   return `<section class="card sticky" id="sticky">
     <div class="row"><p>${t('leaveBy')}</p><b class="status ${st}">${t('st_' + st)}</b></div>
-    <div class="row"><p class="big">${Planner.hm(leaveAt())}</p><p><b>${left > 0 ? t('minLeft', { n: left }) : t('overdue')}</b></p></div>
+    <div class="row"><p class="big">${Planner.hm(leaveAt())}</p>${left > 0 ? `<p><b>${t('minLeft', { n: left })}</b></p>` : ''}</div>
+    ${left > 0 ? '' : `<p><b>${t('overdue')}</b></p>`}
     <p>${next ? t('nextStore', { name: nameOf(next.id), time: Planner.hm(next.arrive) }) : t('goBack')}</p>
     ${S.clock === 'live' && next && now() > next.depart ? `<p>${t('late')}</p><button data-act="recalc">${t('recalc')}</button>` : ''}</section>`;
 }
