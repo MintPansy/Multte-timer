@@ -153,6 +153,7 @@ const scenarios = {
     const enter = async () => { await m.goto(p.url()); await m.click('[data-tab=M]'); };
     const ok = async () => assert.deepEqual(await m.evaluate(audit), []);
     await enter(); await ok();
+    assert.match(await m.innerText('#ai-note'), /준비 중[\s\S]*자동 번역[\s\S]*사장님이 직접 고칠 수 있어요[\s\S]*아직 AI가 연결되지 않아/);
     const report = await m.innerText('#report');
     for (const x of ['우리 가게 리포트 (최근 7일 · 예시 데이터)', "'카페'를 고른 손님에게 42번 추천됐어요.", '노출은 방문과 달라요. 다른 가게 순위는 보여주지 않아요.']) assert.ok(report.includes(x), x);
     assert.deepEqual(await m.locator('#report tbody tr').first().locator('th, td').allInnerTexts(), ['카페', '42번', '9번']);

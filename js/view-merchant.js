@@ -42,6 +42,11 @@ function merchantView() {
     <button data-act="home" style="margin-bottom:12px">← 처음 화면</button>
     <section class="card stack"><h2>오늘 영업</h2>${big('data-m="closed"', d.closed, '오늘 휴무')}
       <p class="muted">${d.closed ? '휴무로 표시하고 추천 코스에서 빼요.' : '영업 중으로 표시해요.'}</p></section>
+    <section class="card stack" id="ai-note"><h2>✨ AI 메뉴 번역 <span class="tag">준비 중</span></h2>
+      <p><b>한국어로 메뉴를 쓰면 AI가 중국어·영어·일본어로 자동 번역해 드려요.</b></p>
+      <p>AI가 먼저 번역하고, 어색한 부분은 사장님이 직접 고칠 수 있어요.</p>
+      <p>한국어 입력 → AI 번역 → 사장님 수정·확인 → 관광객 화면</p>
+      <p class="muted">아직 AI가 연결되지 않아 지금은 번역을 직접 입력해요. 연결한 뒤에도 사장님이 확인한 번역만 보여요.</p></section>
     ${d.menu.map((m, i) => `<section class="card stack"><h2>메뉴 ${i + 1}</h2>
       ${field(i, 'name', '메뉴 이름', 'maxlength="30" autocomplete="off"')}
       ${Object.keys(Merchant.TR).map(l => field(i, l, TR_NAME[l][0] + ' 번역', `lang="${TR_NAME[l][1]}" maxlength="40" autocomplete="off"`) + `<p class="muted" data-note="${l}${i}">${trNote(l, i)}</p>`).join('')}
