@@ -2,7 +2,7 @@
 (function (root) {
   const ko = {
     title: '물때타이머', tagline: '배 시간에서 거꾸로 짜는 골목 코스',
-    tabTourist: '관광객 화면', tabMerchant: '사장님 화면', delayBtn: '시연: 20분 지연',
+    tabTourist: '관광객 화면', tabMerchant: '사장님 화면', delayBtn: '시연: 20분 지연', tightBtn: '시연: 빠듯한 일정',
     sample: '예시 데이터 · 가상 상호 · 시연 시각 13:00부터 시작',
     sampleLive: '예시 데이터 · 가상 상호 · 실제 한국 시각 사용 중',
     intro1: '남은 시간에 맞는 코스', intro1d: '탑승 마감에서 거꾸로 계산해요.',
@@ -29,16 +29,18 @@
     payPrice: '결제·가격·주문 문장', won: '{n}원', payable: '결제: {x}', zhPending: '중국어 이름은 가게 확인 전이라 표시하지 않아요', showStaff: '큰따옴표 안 문장을 직원에게 보여 주세요.',
     minLeft: '출발까지 {n}분', overdue: '출발 시각이 지났어요. 바로 이동하고 선사에 연락하세요.',
     wait: '대기 있음 (예시)', coupon: '쿠폰(예시): {x}', refundNote: '실제 창구 위치와 환급 가능 여부는 매장이나 터미널에서 확인하세요.',
-    routeTitle: '코스 그림', routeNote: '위치는 예시이고 실제 지도가 아니에요.', station: '정류장',
+    routeTitle: '코스 순서', routeNote: '도보 시간은 예시예요.', station: '정류장',
     nav: '길찾기', navMock: '시연용 안내예요. 실제 길안내는 연결되지 않았어요. {from} → {name}, 도보 약 {n}분',
     r_interest: '고른 관심사 {x}에 맞아요', r_pay: '{x} 결제 가능', r_refund: '환급 창구 방문을 고르셨어요', r_time: '남은 시간 안에 들를 수 있어요',
-    delayed: '20분 늦어졌어요. 방문한 곳은 그대로 두고 남은 코스만 다시 짰어요.', dropped: '빠진 곳: {x}',
-    onlyExtra: '고른 관심사에 맞는 가게는 지금 조건으로 들를 수 없어서, 추가 추천만 담았어요.',
+    delayed: '20분 늦어졌어요. 방문한 곳은 그대로 두고 남은 코스만 다시 짰어요.', dropped: '빠진 곳: {x} — {why}',
+    drop_time: '넣으면 복귀 여유 30분에서 {n}분이 모자라요.', drop_closed: '오늘 휴무예요.', drop_cond: '고른 조건에 더는 맞지 않아요.', drop_swap: '남은 시간에 더 맞는 코스로 바꿨어요.',
+    more: '한 곳 더 추가', moreHint: '시간이 남아요. 고르지 않은 종류에서 한 곳을 더 넣을 수 있어요.', moreAdded: '한 곳을 더 넣었어요: {name}',
+    condDone: '고른 조건으로는 더 들를 곳이 없어요. 정류장으로 복귀하세요.',
     noCourse: '들를 수 있는 가게가 없어요.', noMore: '남은 시간에는 더 들르지 않는 편이 좋아요. 정류장으로 복귀하세요.', allDone: '코스를 모두 마쳤어요. 정류장으로 복귀하세요.',
     why_filter: '고른 조건을 모두 만족하는 영업 중인 가게가 없어요.',
     why_time: '여유 30분을 빼면 코스에 쓸 시간은 {budget}분인데, 가장 가까운 코스도 {need}분이 걸려요.',
     why_walk: '조건에 맞는 가게는 있지만 도보 제한을 넘어요.',
-    relaxAsk: '아래 조건을 풀면 코스를 만들 수 있어요.', relaxBtn: '{x} 조건 풀기', relaxNone: '조건을 풀어도 시간 안에 다녀올 가게가 없어요. 바로 복귀하세요.',
+    relaxAsk: '아래에서 고르면 코스를 만들 수 있어요.', relaxBtn: '{x} 조건 풀기', relaxNone: '조건을 풀어도 시간 안에 다녀올 가게가 없어요. 바로 복귀하세요.',
     myCond: '내 조건', c_time: '시간', c_interest: '관심사', c_pay: '결제수단', c_avoid: '피할 것', c_refund: '환급 창구',
     timeSum: '마감 {d} · 배까지 {t}분', earlySum: ' · {n}분 일찍 복귀',
     changed: '바뀐 조건으로 코스를 다시 짰어요.', recalced: '지금 시각으로 남은 코스를 다시 짰어요.',
@@ -54,11 +56,11 @@
     a_earlyMax: '이미 {n}분 앞당겼어요. 더 당기려면 지금 정류장으로 복귀하세요.',
     a_refundOn: '환급 창구를 조건에 넣었어요.', a_refundDone: '환급 창구는 이미 들렀어요.', a_other: '다른 코스를 골랐어요.', a_otherNone: '더 보여드릴 코스가 없어서 처음 추천으로 돌아왔어요.',
     a_course: '남은 코스: {x}', a_none: '이 조건으로는 들를 가게가 없어요. 위의 안내를 확인해 주세요.',
-    k_pay: '결제수단', k_refund: '환급 창구', k_early: '일찍 복귀'
+    k_interest: '관심사', k_pay: '결제수단', k_refund: '환급 창구', k_early: '일찍 복귀'
   };
   const zh = {
-    title: '潮汐计时器', tagline: '从登船时间倒推的小巷路线',
-    tabTourist: '游客页面', tabMerchant: '店主页面', delayBtn: '演示：延误20分钟',
+    title: '물때타이머', tagline: '从登船时间倒推的小巷路线',
+    tabTourist: '游客页面', tabMerchant: '店主页面', delayBtn: '演示：延误20分钟', tightBtn: '演示：时间紧张',
     sample: '示例数据 · 虚构店名 · 演示时间从13:00开始', sampleLive: '示例数据 · 虚构店名 · 正在使用韩国实际时间',
     intro1: '符合剩余时间的路线', intro1d: '从登船截止时间倒推计算。',
     intro2: '提前查看付款方式和价格', intro2d: '到店之前就能看到。',
@@ -86,16 +88,18 @@
     showStaff: '请把引号里的韩语给店员看，意思是“请给我一份”或“我想体验”；如有第二句，是您选择的付款方式。',
     minLeft: '距出发还有{n}分钟', overdue: '已过出发时间。请立即动身并联系船公司。',
     wait: '需要排队（示例）', coupon: '优惠券（示例）：{x}', refundNote: '实际柜台位置和能否退税，请向店铺或码头确认。',
-    routeTitle: '路线示意图', routeNote: '位置为示例，并非真实地图。', station: '车站',
+    routeTitle: '路线顺序', routeNote: '步行时间为示例。', station: '车站',
     nav: '导航', navMock: '这是演示提示，尚未接入真实导航。{from} → {name}，步行约{n}分钟',
     r_interest: '符合您选择的兴趣：{x}', r_pay: '可用{x}付款', r_refund: '您选择了去退税柜台', r_time: '剩余时间内可以到访',
-    delayed: '晚了20分钟。已到访的地方保留，只重排了剩余路线。', dropped: '已移除：{x}',
-    onlyExtra: '按目前条件无法到访符合您兴趣的店铺，因此只列出额外推荐。',
+    delayed: '晚了20分钟。已到访的地方保留，只重排了剩余路线。', dropped: '已移除：{x}——{why}',
+    drop_time: '如果保留，30分钟的返回预留时间会少{n}分钟。', drop_closed: '今日休息。', drop_cond: '已不符合您选择的条件。', drop_swap: '已换成更适合剩余时间的路线。',
+    more: '再加一站', moreHint: '还有时间。可以从您未选择的类别中再加一站。', moreAdded: '已再加一站：{name}',
+    condDone: '按您选择的条件，没有更多可去的地方了。请返回车站。',
     noCourse: '没有可以到访的店铺。', noMore: '剩余时间不适合再去别处，请返回车站。', allDone: '路线已全部完成，请返回车站。',
     why_filter: '没有正在营业且符合全部条件的店铺。',
     why_time: '扣除30分钟预留时间后，可用于路线的时间为{budget}分钟，而最短的路线也需要{need}分钟。',
     why_walk: '有符合条件的店铺，但超过了步行限制。',
-    relaxAsk: '放宽以下条件即可安排路线。', relaxBtn: '取消条件：{x}', relaxNone: '即使放宽条件，也没有来得及往返的店铺。请立即返回。',
+    relaxAsk: '选择以下选项即可安排路线。', relaxBtn: '取消条件：{x}', relaxNone: '即使放宽条件，也没有来得及往返的店铺。请立即返回。',
     myCond: '我的条件', c_time: '时间', c_interest: '兴趣', c_pay: '付款方式', c_avoid: '想避开的', c_refund: '退税柜台',
     timeSum: '截止 {d} · 到船{t}分钟', earlySum: ' · 提前{n}分钟返回',
     changed: '已按新条件重新安排路线。', recalced: '已按当前时间重新安排剩余路线。',
@@ -111,7 +115,7 @@
     a_earlyMax: '已经提前了{n}分钟。如需更早，请现在返回车站。',
     a_refundOn: '已把退税柜台加入条件。', a_refundDone: '您已经去过退税柜台。', a_other: '已换成其他路线。', a_otherNone: '没有更多路线了，已回到最初的推荐。',
     a_course: '剩余路线：{x}', a_none: '按此条件没有可到访的店铺，请查看上方说明。',
-    k_pay: '付款方式', k_refund: '退税柜台', k_early: '提前返回'
+    k_interest: '兴趣', k_pay: '付款方式', k_refund: '退税柜台', k_early: '提前返回'
   };
   const dict = { ko, zh };
   let lang = 'ko';

@@ -1,4 +1,4 @@
-/* 설치된 Chrome(또는 E2E_CHANNEL=msedge)으로 전체 흐름을 확인한다. 시나리오는 서로 독립이라 동시에 돈다. */
+/* 설치된 Chrome(또는 E2E_CHANNEL=msedge)으로 전체 흐름을 확인한다. 시나리오는 서로 독립이라 4개씩 동시에 돈다. */
 const assert = require('node:assert/strict');
 const http = require('node:http');
 const fs = require('node:fs');
@@ -80,6 +80,39 @@ const scenarios = {
     assert.ok(!(await p.stops()).some(s => 'ag'.includes(s)) && (await p.stops()).some(s => 'ce'.includes(s)));
     await p.ok();
   },
+  async '빠듯한 일정: 지연으로 빠진 가게와 이유'(p) {
+    await p.click('[data-act=tight]'); await p.ok();
+    assert.match(await p.textContent('#usable'), /100분/);
+    await p.click('[data-act=chat]'); await p.click('[data-opt=cafe]'); await p.click('[data-opt=souvenir]');
+    for (let i = 0; i < 3; i++) await p.click('[data-act=next]');
+    await p.click('[data-opt=no]');
+    const [first, ...rest] = await p.stops();
+    assert.ok(rest.length);
+    await p.click(`[data-visit=${first}]`); await p.click('[data-act=delay]');
+    const now = await p.stops(), gone = rest.filter(s => !now.includes(s));
+    assert.ok(gone.length); assert.equal(await p.locator(`[data-done=${first}]`).count(), 1);
+    const note = await p.locator('.notice').first().innerText();
+    for (const id of gone) assert.ok(note.includes(await p.evaluate(i => nameOf(i), id)));
+    assert.match(note, /복귀 여유 30분에서 \d+분이 모자라요/);
+    await p.click('[data-lang=zh]'); assert.match(await p.locator('.notice').first().innerText(), /已移除.*会少\d+分钟/); await p.ok();
+  },
+  async '한 곳 더 추가와 타임라인'(p) {
+    await p.toResult(['craft']);
+    const before = await p.stops();
+    assert.equal(await p.locator('.tag', { hasText: '추가 추천' }).count(), 0);
+    await p.click('[data-act=more]');
+    const after = await p.stops();
+    assert.equal(after.length, before.length + 1); assert.ok(before.every(s => after.includes(s)));
+    assert.equal(await p.locator('.tag', { hasText: '추가 추천' }).count(), 1);
+    assert.equal(await p.locator('[data-act=more]').count(), 0);
+    const line = await p.locator('.timeline').innerText();
+    for (const id of after) assert.ok(line.includes(await p.evaluate(i => nameOf(i), id)));
+    assert.equal(line.match(/도보 \d+분/g).length, after.length + 1); await p.ok();
+    await p.reload(); await p.toResult(['cafe']);
+    await p.fill('#msg', '카페 빼줘'); await p.press('#msg', 'Enter');
+    assert.deepEqual(await p.stops(), [], '마지막 관심사를 빼도 다른 종류가 자동으로 들어오지 않는다');
+    await p.click('#why [data-act=more]'); assert.equal((await p.stops()).length, 1);
+  },
   async '60분인데 코스가 없으면 이유와 풀 조건'(p) {
     await p.click('[data-act=time]'); await p.fill('#dl', '14:20'); await p.click('[data-act=chat]');
     await p.click('[data-act=next]'); await p.click('[data-act=next]');
@@ -157,7 +190,8 @@ const scenarios = {
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${server.address().port}/`;
   const browser = await chromium.launch({ channel: process.env.E2E_CHANNEL || 'chrome' });
-  const results = await Promise.all(Object.entries(scenarios).map(async ([name, run]) => {
+  const queue = Object.entries(scenarios), results = [];
+  const runOne = async ([name, run]) => {
     const context = await browser.newContext({ viewport: { width: 360, height: 740 }, timezoneId: 'Asia/Shanghai' });
     const p = await context.newPage(), errors = [];
     p.setDefaultTimeout(8000);
@@ -178,7 +212,8 @@ const scenarios = {
     } catch (e) {
       console.log('✖', name, '\n', e.stack.split('\n').slice(0, 14).join('\n'), errors); return false;
     } finally { await context.close(); }
-  }));
+  };
+  await Promise.all(Array.from({ length: 4 }, async () => { while (queue.length) results.push(await runOne(queue.shift())); }));
   await browser.close(); server.close();
   process.exitCode = results.every(Boolean) ? 0 : 1;
 })();

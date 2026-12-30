@@ -16,11 +16,13 @@
   const walk = (p, q) => Math.abs(p.x - q.x) + Math.abs(p.y - q.y);
   const usable = (deadline, now, travel) => deadline - now - travel;
 
-  const emptyCond = () => ({ interest: [], pay: [], avoid: [], refund: false, early: 0, maxWalk: MAX_WALK, must: null });
+  const emptyCond = () => ({ interest: [], extra: [], pay: [], avoid: [], refund: false, early: 0, maxWalk: MAX_WALK, must: null });
   // 셔틀 정류장에서 늦어도 출발해야 하는 시각
   const leaveAt = (deadline, travel, cond) => deadline - travel - cond.early;
 
+  // 관심사를 골랐으면 그 종류와, 사용자가 '한 곳 더 추가'로 넣은 가게(extra)만 쓴다.
   const eligible = (s, cond) => !s.closed
+    && (!cond.interest.length || cond.interest.includes(s.cat) || cond.extra.includes(s.id))
     && (!cond.pay.length || s.pay.some(p => cond.pay.includes(p)))
     && !cond.avoid.includes(s.cat)
     && !s.tags.some(x => cond.avoid.includes(x))
@@ -89,10 +91,11 @@
     };
   }
 
-  // 조건 하나를 푼 새 조건. key: 'pay' | 'refund' | 'early' | 'avoid:<항목>'
+  // 조건 하나를 푼 새 조건. key: 'interest' | 'pay' | 'refund' | 'early' | 'avoid:<항목>'
   function relax(cond, key) {
     const c = { ...cond };
-    if (key === 'pay') c.pay = [];
+    if (key === 'interest') c.interest = c.extra = [];
+    else if (key === 'pay') c.pay = [];
     else if (key === 'refund') c.refund = false;
     else if (key === 'early') c.early = 0;
     else {
@@ -110,7 +113,7 @@
       const p = plan({ ...ctx, cond: c, leaveAt: ctx.leaveAt + cond.early - c.early, prefer: [], exclude: [] });
       return !!p && p.storeCount > 0;
     };
-    const keys = [];
+    const keys = cond.interest.length ? ['interest'] : [];
     if (cond.pay.length) keys.push('pay');
     cond.avoid.forEach(a => keys.push('avoid:' + a));
     if (cond.refund && !ctx.visited.includes(REFUND.id)) keys.push('refund');
@@ -134,6 +137,37 @@
     return { why, need: pool.length ? need : null, budget, options };
   }
 
+  // 고르지 않은 종류에서, 지금 코스(keep)를 그대로 두고 더 넣을 수 있는 가게 중 가장 빨리 끝나는 곳. 없으면 null.
+  function addOne(ctx, keep) {
+    const { cond, visited } = ctx;
+    if (!cond.interest.length) return null;
+    const stay = keep.filter(id => id !== REFUND.id);
+    let best = null;
+    for (const s of ctx.stores) {
+      if (cond.interest.includes(s.cat) || visited.includes(s.id) || stay.includes(s.id)) continue;
+      const c = { ...cond, extra: [...cond.extra, s.id] };
+      const p = plan({ ...ctx, cond: c, stores: ctx.stores.filter(x => x === s || stay.includes(x.id) || visited.includes(x.id)), prefer: [...stay, s.id], exclude: [] });
+      if (p && [...stay, s.id].every(id => p.stops.some(x => x.id === id)) && (!best || p.end < best.end)) best = { id: s.id, cond: c, end: p.end };
+    }
+    return best;
+  }
+
+  // ids를 모두 들러 정류장까지 가는 데 걸리는 최소 시간
+  function minTime(from, list) {
+    if (!list.length) return walk(from, HOME);
+    return Math.min(...list.map(s => walk(from, s) + s.stay + minTime(s, list.filter(x => x !== s))));
+  }
+  // 다시 짠 뒤 빠진 가게의 이유. kept: 남은 코스의 id / over: 넣으면 모자라는 분
+  function whyDropped(ctx, id, kept) {
+    const s = ctx.stores.find(x => x.id === id);
+    if (s && s.closed) return { why: 'closed' };
+    if (s && !eligible(s, ctx.cond)) return { why: 'cond' };
+    const ids = new Set([...kept, id]);
+    if (ctx.cond.refund && !ctx.visited.includes(REFUND.id)) ids.add(REFUND.id);
+    const over = minTime(ctx.pos, [...ctx.stores, REFUND].filter(x => ids.has(x.id))) - (ctx.leaveAt - SPARE - ctx.now);
+    return over > 0 ? { why: 'time', over } : { why: 'swap' };
+  }
+
   /* 여유 'ok' / 서두르기 'hurry' / 바로 복귀 'return'
      지금 자리와 다음 가게 중 정류장에서 더 먼 쪽을 기준으로 보수적으로 본다. */
   function status({ now, leaveAt, pos, next }) {
@@ -142,6 +176,6 @@
     return margin <= 0 ? 'return' : margin <= 30 ? 'hurry' : 'ok';
   }
 
-  const api = { SPARE, MAX_STORES, MAX_WALK, toMin, hm, walk, usable, leaveAt, emptyCond, eligible, plan, relax, diagnose, status };
+  const api = { SPARE, MAX_STORES, MAX_WALK, toMin, hm, walk, usable, leaveAt, emptyCond, eligible, plan, relax, diagnose, addOne, whyDropped, status };
   if (typeof module !== 'undefined') module.exports = api; else root.Planner = api;
 })(this);

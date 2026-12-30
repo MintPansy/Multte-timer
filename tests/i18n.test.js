@@ -7,9 +7,10 @@ const vars = s => (s.match(/\{\w+\}/g) || []).sort().join();
 
 test('한국어와 중국어 문구의 키와 자리표시가 같다', () => {
   assert.deepEqual(Object.keys(dict.zh).sort(), Object.keys(dict.ko).sort());
+  assert.equal(dict.zh.title, '물때타이머');
   for (const k in dict.ko) {
     assert.equal(vars(dict.zh[k]), vars(dict.ko[k]), k);
-    assert.ok(!/[가-힣]/.test(dict.zh[k]), k + '에 한글이 남음');
+    if (k !== 'title') assert.ok(!/[가-힣]/.test(dict.zh[k]), k + '에 한글이 남음');
   }
 });
 test('가게 이름과 쿠폰도 두 언어가 있다', () => {

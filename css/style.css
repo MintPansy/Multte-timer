@@ -87,14 +87,14 @@ h3 { margin: 0; font-size: 18px }
 .say { background: #f7f2ec; border-radius: 8px; padding: 8px; font-weight: 600 }
 .two > button { flex: 1 }
 .mock { background: #f7f2ec; border-radius: 8px; padding: 8px }
-.map { display: block; width: 100%; max-width: 340px; margin-inline: auto }
-.map text { font-size: 16px; font-weight: 700; text-anchor: middle; fill: #fff }
-.map rect { fill: var(--navy) }
-.map circle.rest { fill: var(--orange) }
-.map circle.past { fill: var(--gray) }
-.map polyline { fill: none; stroke-width: 3 }
-.map polyline.rest { stroke: var(--orange) }
-.map polyline.past { stroke: var(--gray); stroke-dasharray: 5 5 }
+.timeline { list-style: none; margin: 0; padding: 0 }
+.timeline b { display: flex; align-items: center; gap: 10px }
+.timeline .dot { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--orange); color: #fff }
+.timeline .dot.home { background: var(--navy) }
+.timeline .past .dot { background: var(--gray) }
+.timeline .past b { color: var(--gray) }
+.timeline .leg { display: block; margin-left: 15px; padding: 6px 0 6px 26px; border-left: 2px solid var(--orange); color: var(--gray) }
+.timeline .past .leg { border-left: 2px dashed var(--gray) }
 @media (min-width: 700px) { .phone { border: 10px solid #14212b; border-radius: 36px; margin: 16px auto; background: var(--bg) } }
 .wide { width: 100%; min-height: 60px; font-size: 18px; font-weight: 700 }
 .merchant input { min-height: 56px; font-size: 18px; scroll-margin-block: 24px 160px }

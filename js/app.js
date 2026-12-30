@@ -44,7 +44,11 @@ function replan(keep) {
   const after = planned();
   return before.filter(id => !after.includes(id) && !S.visited.some(v => v.id === id));
 }
-const droppedNote = ids => ids.length ? [['dropped', () => ({ x: ids.map(nameOf).join(' · ') })]] : [];
+const droppedNote = ids => ids.map(id => {
+  const { why, over } = Planner.whyDropped(ctx(), id, planned());
+  return ['dropped', () => ({ x: nameOf(id), why: t('drop_' + why, { n: over }) })];
+});
+const extraStop = () => Planner.addOne(ctx(), planned());
 
 function visit(id) {
   const s = storeOf(id);
@@ -78,7 +82,7 @@ function choose(key, opt) {
   }
   const l = S.cond[key];
   S.cond[key] = l.includes(opt) ? without(l, opt) : [...l, opt];
-  if (key === 'interest') { S.cond.must = null; S.cond.avoid = without(S.cond.avoid, opt); }
+  if (key === 'interest') { S.cond.must = null; S.cond.extra = []; S.cond.avoid = without(S.cond.avoid, opt); }
   if (opt === 'longwalk') S.cond.maxWalk = Planner.MAX_WALK;
 }
 
@@ -117,8 +121,10 @@ const intents = {
   },
   remove(cat) {
     const { interest, avoid, must } = S.cond;
+    // 마지막 관심사를 빼도 비우지 않는다. 비우면 고르지 않은 종류가 자동으로 들어온다.
+    const left = without(interest, cat);
     tryCond(cat === 'refund' ? { ...S.cond, refund: false }
-      : { ...S.cond, must: must === cat ? null : must, interest: without(interest, cat), avoid: [...without(avoid, cat), cat] });
+      : { ...S.cond, must: must === cat ? null : must, interest: left.length ? left : interest, avoid: [...without(avoid, cat), cat] });
     bot('a_removed', () => ({ x: t(cat) }));
   },
   avoid(what) {
@@ -167,6 +173,7 @@ function render() {
   $('#demo').innerHTML = `
     <button data-tab="T" class="${tab === 'T' ? 'on' : ''}">${t('tabTourist')}</button>
     <button data-tab="M" class="${tab === 'M' ? 'on' : ''}">${t('tabMerchant')}</button>
+    <button data-act="tight">${t('tightBtn')}</button>
     <button data-act="delay" ${tab === 'T' && S.step === 'result' ? '' : 'disabled'}>${t('delayBtn')}</button>
     <p class="muted">${t(S.clock === 'live' ? 'sampleLive' : 'sample')}</p>`;
   $('#app').innerHTML = tab === 'T' ? langBar() + touristView() : merchantView();
@@ -181,6 +188,15 @@ const acts = {
   edited() { S.edit = null; if (S.answered) showResult('changed'); },
   recalc() { S.notice = [['recalced'], ...droppedNote(replan(true))]; },
   reset() { S = fresh(); },
+  // 시연용: 마감 15:00, 배까지 20분
+  tight() { S = { ...fresh(), step: 'time', deadline: 15 * 60, travel: 20 }; tab = 'T'; },
+  more() {
+    const add = extraStop();
+    if (!add) return;
+    S.cond = add.cond;
+    replan(true);
+    S.notice = [['moreAdded', () => ({ name: nameOf(add.id) })]];
+  },
   delay
 };
 
@@ -235,7 +251,7 @@ document.addEventListener('click', e => {
   if (d.edit) return $(`[data-q=${d.edit}]`).scrollIntoView({ block: 'center' });
   if (d.mpay || d.m === 'closed') $(d.mpay ? `[data-mpay=${d.mpay}]` : '[data-m=closed]').focus();
   if (d.m === 'confirm') $('[aria-invalid=true]')?.focus();
-  if (before !== S.step + tab || ['delay', 'recalc'].includes(d.act) || d.visit || d.relax) scrollTo(0, 0);
+  if (before !== S.step + tab || ['delay', 'recalc', 'more'].includes(d.act) || d.visit || d.relax) scrollTo(0, 0);
   if (S.step === 'chat' && tab === 'T' && !S.edit && !d.opt) scrollTo(0, document.body.scrollHeight);
 });
 document.addEventListener('input', e => {
