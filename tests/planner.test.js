@@ -153,6 +153,19 @@ test('조건 풀기: 제안한 조건을 풀면 항상 가게가 있는 코스�
   assert.ok(none > 0);
 });
 
+test('교통수단별 예시 시간: 가까우면 도보만, 멀면 버스·택시도', () => {
+  assert.deepEqual(P.modes(HOME, { x: 1, y: 2 }), { meters: 210, walk: 3 });
+  assert.deepEqual(P.modes(HOME, { x: 8, y: 6 }), { meters: 980, walk: 14, bus: 12, taxi: 7 });
+});
+
+test('방문이 적은 가게: 같은 조건이면 먼저, 고른 조건을 넘어서지는 않는다', () => {
+  const twin = (id, visits, cat = 'cafe') => ({ ...store('a'), id, visits, cat });
+  const pick = (stores, interest) => ids(P.plan(ctx({ deadline: 890, stores, cond: cond({ interest }) })));   // 한 곳만 들를 수 있는 시간
+  assert.deepEqual(pick([twin('x', 100), twin('y', 10)], ['cafe']), ['y']);
+  assert.deepEqual(pick([twin('y', 10), twin('x', 100)], ['cafe']), ['y']);
+  assert.deepEqual(pick([twin('x', 100), twin('y', 10, 'craft'), twin('z', 90, 'craft')], ['cafe']), ['x']);
+});
+
 test('카페 요청(must)과 다른 코스(exclude)', () => {
   const base = P.plan(ctx({ cond: cond({ interest: ['craft'] }) }));
   const p = P.plan(ctx({ cond: cond({ interest: ['craft', 'cafe'], must: 'cafe' }), visited: ['b', 'c', 'd'], pos: store('b') }));

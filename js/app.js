@@ -164,11 +164,11 @@ function setLang(v) {
   I18n.lang = v;
   try { localStorage.setItem(LANG_KEY, v); } catch { /* 이번 화면에서만 적용 */ }
 }
-const langBar = () => `<div class="lang" role="group" aria-label="언어 / 语言">
-  ${[['ko', 'ko', '한국어'], ['zh', 'zh-CN', '简体中文']].map(([v, code, label]) => toggle(`data-lang="${v}" lang="${code}"`, I18n.lang === v, label)).join('')}</div>`;
+const langBar = () => `<div class="lang" role="group" aria-label="언어 / 语言 / Language / 言語">
+  ${[['ko', 'ko', '한국어'], ['zh', 'zh-CN', '简体中文'], ['en', 'en', 'English'], ['ja', 'ja', '日本語']].map(([v, code, label]) => toggle(`data-lang="${v}" lang="${code}"`, I18n.lang === v, label)).join('')}</div>`;
 const $ = s => document.querySelector(s);
 function render() {
-  document.documentElement.lang = I18n.lang === 'zh' ? 'zh-CN' : 'ko';
+  document.documentElement.lang = I18n.code;
   document.title = t('title');
   $('#demo').innerHTML = `
     <button data-tab="T" class="${tab === 'T' ? 'on' : ''}">${t('tabTourist')}</button>
@@ -261,7 +261,7 @@ document.addEventListener('input', e => {
     $('#usable').innerHTML = usableBox();
   }
   if (el.dataset.field) M.draft.menu[+el.dataset.i][el.dataset.field] = el.value;
-  if (el.dataset.field) { M.msg = ''; $('#mstatus').textContent = merchantStatus(); $('#zhnote' + el.dataset.i).textContent = zhNote(+el.dataset.i); }
+  if (el.dataset.field) { M.msg = ''; $('#mstatus').textContent = merchantStatus(); document.querySelectorAll(`[data-note$="${el.dataset.i}"]`).forEach(n => { n.textContent = trNote(n.dataset.note.slice(0, 2), +el.dataset.i); }); }
 });
 document.addEventListener('submit', e => {
   e.preventDefault();

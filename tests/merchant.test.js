@@ -37,7 +37,17 @@ test('저장소가 막히거나 값이 깨져도 기본값으로 동작', () => 
   }
 });
 
-test('확인을 마치면 번역이 확인됨으로 바뀌고, 빈 번역은 확인되지 않는다', () => {
-  const d = draft(); d.menu[0].zh = '';
-  assert.deepEqual(M.validate(d).value.menu.map(m => m.ok), [false, true]);
+test('번역: 언어마다 확인하고, 다른 언어로 적으면 거절', () => {
+  const d = draft(); d.menu[0].en = '아메리카노'; d.menu[0].ja = 'coffee'; d.menu[1].zh = '';
+  assert.deepEqual(Object.keys(M.validate(d).errors).sort(), ['en0', 'ja0']);
+  d.menu[0].en = ' Americano '; d.menu[0].ja = 'アメリカーノ';
+  const { menu } = M.validate(d).value;
+  assert.ok(menu.every(m => m.ok)); assert.equal(menu[0].en, 'Americano'); assert.equal(menu[1].zh, '');
+});
+
+test('영어·일본어가 없던 예전 저장 값도 읽고 빈 번역으로 둔다', () => {
+  const s = mem();
+  s().setItem(M.KEY, JSON.stringify({ closed: true, pay: ['card'], menu: [{ name: '가', zh: '咖啡', price: 100, ok: true }, { name: '나', zh: '茶', price: 200, ok: true }] }));
+  const v = M.load(s, base);
+  assert.equal(v.closed, true); assert.equal(v.menu[0].en, ''); assert.equal(v.menu[0].price, 100);
 });

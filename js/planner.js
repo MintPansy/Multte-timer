@@ -14,6 +14,17 @@
     return String(Math.floor(d / 60)).padStart(2, '0') + ':' + String(d % 60).padStart(2, '0');
   };
   const walk = (p, q) => Math.abs(p.x - q.x) + Math.abs(p.y - q.y);
+  const METERS = 70;     // 도보 1분에 가는 거리(m), 예시
+  // 두 지점 사이의 교통수단별 예시 시간. 기다리는 시간을 포함하고, 가까우면 도보만 돌려준다.
+  function modes(from, to) {
+    const min = walk(from, to), meters = min * METERS;
+    return { meters, walk: min, ...(min >= 5 ? { bus: 8 + Math.ceil(meters / 250), taxi: 4 + Math.ceil(meters / 350) } : {}) };
+  }
+  // 같은 업종 평균보다 방문이 적은 가게
+  function quiet(s, stores) {
+    const same = stores.filter(x => x.cat === s.cat);
+    return s.visits < same.reduce((n, x) => n + x.visits, 0) / same.length;
+  }
   const usable = (deadline, now, travel) => deadline - now - travel;
 
   const emptyCond = () => ({ interest: [], extra: [], pay: [], avoid: [], refund: false, early: 0, maxWalk: MAX_WALK, must: null });
@@ -50,6 +61,7 @@
     const slots = Math.max(must ? 1 : 0, MAX_STORES - seen.length);
     const needRefund = cond.refund && !visited.includes(REFUND.id);
     const avoidWalk = cond.avoid.includes('longwalk');
+    const calm = new Set(pool.filter(s => quiet(s, stores)));
     let best = null;
 
     const consider = (route, count, walking, spent, last) => {
@@ -63,6 +75,8 @@
       const newCats = new Set(hits.map(s => s.cat).filter(c => !seenCats.includes(c))).size;
       const score = newCats * 100 + hits.length * 20 + count * 5
         + picked.filter(s => prefer.includes(s.id)).length * 30
+        // 조건이 비슷할 때만 방문이 적은 가게를 조금 앞세운다. 관심사 점수보다 훨씬 작다.
+        + picked.filter(s => calm.has(s)).length * 3
         - allWalk * (avoidWalk ? 3 : 0.2) - (count ? 0 : 1000);
       if (!best || score > best.score) best = { route, score, total, walking: allWalk, back, hits: hits.length };
     };
@@ -176,6 +190,6 @@
     return margin <= 0 ? 'return' : margin <= 30 ? 'hurry' : 'ok';
   }
 
-  const api = { SPARE, MAX_STORES, MAX_WALK, toMin, hm, walk, usable, leaveAt, emptyCond, eligible, plan, relax, diagnose, addOne, whyDropped, status };
+  const api = { SPARE, MAX_STORES, MAX_WALK, toMin, hm, walk, modes, quiet, usable, leaveAt, emptyCond, eligible, plan, relax, diagnose, addOne, whyDropped, status };
   if (typeof module !== 'undefined') module.exports = api; else root.Planner = api;
 })(this);
