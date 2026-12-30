@@ -4,8 +4,9 @@ const storage = () => window.localStorage;
 const BASE_A = Data.STORES[0];
 
 const fresh = () => ({
-  step: 'intro', deadline: 17 * 60, travel: 20, shift: 0, q: 0,
-  cond: Planner.emptyCond(), visited: [], plan: null, notice: null
+  step: 'intro', deadline: 17 * 60, travel: 20, clock: 'demo', shift: 0,
+  q: 0, edit: null, answered: false,
+  cond: Planner.emptyCond(), visited: [], plan: null, shown: [], notice: null, log: []
 });
 let S = fresh(), tab = 'T';
 
@@ -17,7 +18,13 @@ const stores = () => Data.STORES.map(s => s.id === BASE_A.id ? { ...s, ...saved 
 const storeOf = id => id === Data.REFUND.id ? Data.REFUND : stores().find(s => s.id === id);
 
 // --- 시간과 코스 ---
-const now = () => DEMO_NOW + S.shift;
+// 실제 시각은 휴대폰 시간대와 상관없이 한국 시각을 쓴다.
+const seoulNow = () => {
+  const p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date());
+  const get = type => Number(p.find(x => x.type === type).value);
+  return get('hour') * 60 + get('minute');
+};
+const now = () => (S.clock === 'live' ? seoulNow() : DEMO_NOW) + S.shift;
 const pos = () => S.visited.length ? storeOf(S.visited[S.visited.length - 1].id) : Data.HOME;
 const leaveAt = () => Planner.leaveAt(S.deadline, S.travel, S.cond);
 const planned = () => S.plan ? S.plan.stops.map(s => s.id) : [];
@@ -27,6 +34,7 @@ const statusNow = () => S.plan ? Planner.status({ now: now(), leaveAt: leaveAt()
 // 남은 코스만 다시 짠다. keep이면 지금 코스에 있던 가게를 우선한다. 빠진 가게 id를 돌려준다.
 function replan(keep) {
   const before = planned();
+  S.shown = [];
   S.plan = Planner.plan(ctx({ prefer: keep ? before : [] }));
   const after = planned();
   return before.filter(id => !after.includes(id) && !S.visited.some(v => v.id === id));
@@ -34,9 +42,10 @@ function replan(keep) {
 const droppedNote = ids => ids.length ? [['dropped', () => ({ x: ids.map(nameOf).join(' · ') })]] : [];
 
 function visit(id) {
-  const s = storeOf(id), arrive = now() + Planner.walk(pos(), s), depart = arrive + s.stay;
-  S.shift += depart - now();
-  S.visited.push({ id, arrive, depart });
+  const s = storeOf(id);
+  // 시연 시각은 그 가게를 다녀온 만큼 앞으로 간다. 실제 시각은 그대로 쓴다.
+  if (S.clock === 'demo') S.shift += Planner.walk(pos(), s) + s.stay;
+  S.visited.push({ id, depart: now() });
   if (s.cat === S.cond.must) S.cond.must = null;
   S.notice = null;
   replan(true);
@@ -45,23 +54,117 @@ function delay() {
   S.shift += 20;
   S.notice = [['delayed'], ...droppedNote(replan(true))];
 }
+function showResult(note) {
+  S.answered = true; S.edit = null; S.step = 'result';
+  S.notice = note ? [[note]] : null;
+  replan(false);
+}
+
+// --- 조건 선택 ---
+const without = (l, x) => l.filter(y => y !== x);
+function choose(key, opt) {
+  if (key === 'refund') {
+    S.cond.refund = opt === 'yes';
+    const answered = S.answered;
+    S.edit = null;
+    if (S.q < QS.length - 1) return;
+    S.q = QS.length;
+    return showResult(answered ? 'changed' : null);
+  }
+  const l = S.cond[key];
+  S.cond[key] = l.includes(opt) ? without(l, opt) : [...l, opt];
+  if (key === 'interest') { S.cond.must = null; S.cond.avoid = without(S.cond.avoid, opt); }
+  if (opt === 'longwalk') S.cond.maxWalk = Planner.MAX_WALK;
+}
+
+// --- 코스가 나온 뒤의 대화 ---
+const bot = (key, vars) => S.log.push({ key, vars });
+const catStop = cat => S.plan && S.plan.stops.find(s => storeOf(s.id).cat === cat);
+// 바꾼 조건으로 짜 본다. ok(plan)이 거짓이면 아무것도 바꾸지 않는다.
+function tryCond(cond, ok = () => true) {
+  const p = Planner.plan(ctx({ prefer: planned(), cond, leaveAt: Planner.leaveAt(S.deadline, S.travel, cond) }));
+  if (!ok(p)) return false;
+  S.cond = cond; S.plan = p; S.shown = []; S.notice = null;
+  return true;
+}
+const intents = {
+  lesswalk() {
+    if (!S.plan?.storeCount) return bot('a_noPlan');
+    const from = S.plan.walking;
+    const cond = { ...S.cond, avoid: [...without(S.cond.avoid, 'longwalk'), 'longwalk'], maxWalk: from - 1 };
+    if (!tryCond(cond, p => p?.storeCount)) return bot('a_walkMin', () => ({ n: from }));
+    const to = S.plan.walking;
+    bot('a_walk', () => ({ from, to }));
+  },
+  add(cat) {
+    if (cat === 'refund') {
+      if (S.visited.some(v => v.id === Data.REFUND.id)) return bot('a_refundDone');
+      tryCond({ ...S.cond, refund: true });
+      return bot('a_refundOn');
+    }
+    const had = catStop(cat);
+    if (had) return bot('a_has', () => ({ x: t(cat), name: nameOf(had.id) }));
+    const { interest, avoid } = S.cond;
+    const cond = { ...S.cond, must: cat, avoid: without(avoid, cat), interest: interest.length ? [...without(interest, cat), cat] : [] };
+    if (!tryCond(cond, p => p?.stops.some(s => storeOf(s.id).cat === cat))) return bot('a_cantAdd', () => ({ x: t(cat) }));
+    const { id } = catStop(cat);
+    bot('a_added', () => ({ name: nameOf(id) }));
+  },
+  remove(cat) {
+    const { interest, avoid, must } = S.cond;
+    tryCond(cat === 'refund' ? { ...S.cond, refund: false }
+      : { ...S.cond, must: must === cat ? null : must, interest: without(interest, cat), avoid: [...without(avoid, cat), cat] });
+    bot('a_removed', () => ({ x: t(cat) }));
+  },
+  avoid(what) {
+    if (S.cond.avoid.includes(what)) return bot('a_already', () => ({ x: t(what) }));
+    tryCond({ ...S.cond, avoid: [...S.cond.avoid, what] });
+    bot('a_avoid', () => ({ x: t(what) }));
+  },
+  early() {
+    const old = S.cond.early;
+    if (old >= 90) return bot('a_earlyMax', () => ({ n: old }));
+    tryCond({ ...S.cond, early: old + 30 });
+    const time = Planner.hm(leaveAt());
+    bot('a_early', () => ({ n: old + 30, time }));
+  },
+  other() {
+    if (!S.plan?.storeCount) return bot('a_noPlan');
+    const shown = [...S.shown, S.plan.key];
+    const p = Planner.plan(ctx({ exclude: shown }));
+    S.notice = null;
+    if (p?.storeCount && (p.hits || !S.plan.hits)) { S.plan = p; S.shown = shown; bot('a_other'); }
+    else { replan(false); bot('a_otherNone'); }
+  }
+};
+function handle(found) {
+  if (!found.length) return bot('a_unknown');
+  for (const i of found) ['crowd', 'spicy', 'seafood'].includes(i.type) ? intents.avoid(i.type) : intents[i.type](i.cat);
+  const ids = planned();
+  if (ids.length) bot('a_course', () => ({ x: ids.map(nameOf).join(' → ') }));
+  if (!S.plan?.storeCount && !S.visited.length) bot('a_none');
+}
+const QUICK = { lesswalk: { type: 'lesswalk' }, cafe: { type: 'add', cat: 'cafe' }, crowd: { type: 'crowd' }, early: { type: 'early' }, other: { type: 'other' } };
 
 // --- 화면 ---
+const $ = s => document.querySelector(s);
 function render() {
-  document.querySelector('#demo').innerHTML = `
+  $('#demo').innerHTML = `
     <button data-tab="T" class="${tab === 'T' ? 'on' : ''}">${t('tabTourist')}</button>
     <button data-tab="M" class="${tab === 'M' ? 'on' : ''}">${t('tabMerchant')}</button>
     <button data-act="delay" ${tab === 'T' && S.step === 'result' ? '' : 'disabled'}>${t('delayBtn')}</button>
-    <p class="muted">${t('sample')}</p>`;
-  document.querySelector('#app').innerHTML = tab === 'T' ? touristView() : merchantView();
+    <p class="muted">${t(S.clock === 'live' ? 'sampleLive' : 'sample')}</p>`;
+  $('#app').innerHTML = tab === 'T' ? touristView() : merchantView();
 }
+const showLastMessage = () => $('[role=log]').lastElementChild.scrollIntoView({ block: 'center' });
 
 const acts = {
   intro() { S.step = 'intro'; },
   time() { S.step = 'time'; },
-  chat() { S.step = 'chat'; S.q = 0; },
+  chat() { if (S.answered) showResult('changed'); else S.step = 'chat'; },
   next() { S.q++; },
-  redo() { S.step = 'chat'; S.q = 0; S.notice = null; },
+  edited() { S.edit = null; if (S.answered) showResult('changed'); },
+  recalc() { S.notice = [['recalced'], ...droppedNote(replan(true))]; },
   reset() { S = fresh(); },
   delay
 };
@@ -88,20 +191,9 @@ const merchantActs = {
   }
 };
 function storesChanged() {
-  if (S.step !== 'result') return;
-  S.notice = droppedNote(replan(true));
-  if (!S.notice.length) S.notice = null;
-}
-
-function choose(key, opt) {
-  if (key === 'refund') {
-    S.cond.refund = opt === 'yes';
-    S.step = 'result'; S.notice = null;
-    replan(false);
-  } else {
-    const l = S.cond[key];
-    S.cond[key] = l.includes(opt) ? l.filter(x => x !== opt) : [...l, opt];
-  }
+  if (!S.answered) return;
+  const note = droppedNote(replan(true));
+  S.notice = note.length ? note : null;
 }
 
 document.addEventListener('click', e => {
@@ -110,23 +202,43 @@ document.addEventListener('click', e => {
   const d = b.dataset, before = S.step + tab;
   if (d.tab) tab = d.tab;
   else if (d.travel) S.travel = +d.travel;
+  else if (d.clock) S.clock = d.clock;
   else if (d.opt) choose(d.q, d.opt);
+  else if (d.edit) { S.edit = d.edit; S.step = 'chat'; }
+  else if (d.quick) { S.log.push({ me: true, key: 'qr_' + d.quick }); handle([QUICK[d.quick]]); }
   else if (d.visit) visit(d.visit);
-  else if (d.relax) { S.cond = d.relax.split(',').reduce(Planner.relax, S.cond); S.notice = null; replan(true); }
+  else if (d.relax) { S.cond = d.relax.split(',').reduce(Planner.relax, S.cond); S.notice = [['changed']]; replan(true); }
   else if (d.m) merchantActs[d.m]();
   else if (d.act) acts[d.act]();
   else return;
   render();
-  if (before !== S.step + tab || d.act === 'delay' || d.visit) scrollTo(0, 0);
-  if (S.step === 'chat' && tab === 'T') scrollTo(0, document.body.scrollHeight);
-  if (d.m === 'confirm') document.querySelector('[aria-invalid=true]')?.focus();
+  if (d.quick) return showLastMessage();
+  if (d.edit) return $(`[data-q=${d.edit}]`).scrollIntoView({ block: 'center' });
+  if (d.m === 'confirm') $('[aria-invalid=true]')?.focus();
+  if (before !== S.step + tab || ['delay', 'recalc'].includes(d.act) || d.visit || d.relax) scrollTo(0, 0);
+  if (S.step === 'chat' && tab === 'T' && !S.edit && !d.opt) scrollTo(0, document.body.scrollHeight);
 });
 document.addEventListener('input', e => {
   const el = e.target;
   if (el.id === 'dl') {
-    const m = Planner.toMin(el.value);
-    if (m !== null) { S.deadline = m; document.querySelector('#usable').innerHTML = usableBox(); }
+    S.deadline = Planner.toMin(el.value);
+    $('#usable').innerHTML = usableBox();
   }
   if (el.dataset.field) M.draft.menu[+el.dataset.i][el.dataset.field] = el.value;
 });
+document.addEventListener('submit', e => {
+  e.preventDefault();
+  const raw = $('#msg').value.trim();
+  if (!raw) return;
+  S.log.push({ me: true, raw });
+  handle(Chat.parse(raw));
+  render();
+  showLastMessage();
+});
+// 실제 시각을 쓸 때는 시간 표시만 새로 고친다.
+setInterval(() => {
+  if (S.clock !== 'live' || tab !== 'T') return;
+  if (S.step === 'time') $('#usable').innerHTML = usableBox();
+  if (S.step === 'result') $('#sticky').outerHTML = stickyCard();
+}, 15000);
 render();

@@ -64,3 +64,11 @@ header h1 { font-size: 22px }
 .tag { display: inline-block; border-radius: 8px; padding: 0 8px; border: 1px solid var(--orange); color: var(--orange); font-weight: 600 }
 .done { opacity: .75 }
 details summary { cursor: pointer; min-height: 44px; padding: 10px 0; color: var(--navy); font-weight: 600 }
+.gap { margin-top: 12px }
+.row { display: flex; gap: 8px; align-items: center; justify-content: space-between }
+.row > :first-child { flex: 1; min-width: 0 }
+.row > button { flex: none }
+.answer { display: flex; gap: 8px; align-items: center; justify-content: flex-end }
+.answer .me { margin-left: 0 }
+.answer button { flex: none }
+#chat { margin: 24px 0 }

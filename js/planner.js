@@ -22,6 +22,7 @@
 
   const eligible = (s, cond) => !s.closed
     && (!cond.pay.length || s.pay.some(p => cond.pay.includes(p)))
+    && !cond.avoid.includes(s.cat)
     && !s.tags.some(x => cond.avoid.includes(x))
     && !(s.wait && cond.avoid.includes('crowd'));
 
@@ -101,7 +102,7 @@
     return c;
   }
 
-  /* 들를 가게가 없는 이유와, 하나만 풀어도 코스가 생기는 조건 목록.
+  /* 들를 가게가 없는 이유와, 풀면 코스가 생기는 조건 묶음 목록.
      why: 'filter' 조건에 맞는 가게 없음 / 'time' 시간 부족 / 'walk' 도보 제한 */
   function diagnose(ctx) {
     const { cond, pos } = ctx;
@@ -115,7 +116,13 @@
     if (cond.refund && !ctx.visited.includes(REFUND.id)) keys.push('refund');
     if (cond.early) keys.push('early');
     let options = keys.filter(k => works(relax(cond, k))).map(k => [k]);
-    if (!options.length && keys.length > 1 && works(keys.reduce(relax, cond))) options = [keys];
+    if (!options.length && keys.length > 1 && works(keys.reduce(relax, cond))) {
+      // 하나로는 부족하면 꼭 필요한 조건만 남긴 묶음을 제안한다.
+      options = [keys.reduce((need, k) => {
+        const rest = need.filter(x => x !== k);
+        return works(rest.reduce(relax, cond)) ? rest : need;
+      }, keys)];
+    }
 
     const budget = Math.max(0, ctx.leaveAt - SPARE - ctx.now);
     const pool = ctx.stores.filter(s => !ctx.visited.includes(s.id) && eligible(s, cond));
