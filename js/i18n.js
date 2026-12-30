@@ -1,6 +1,7 @@
 /* 화면 문구. {이름} 자리는 t()의 두 번째 인자로 채운다. */
 (function (root) {
   const ko = {
+    aiNote: '이 시안은 서비스 흐름을 보여주기 위한 것으로, 실제 AI는 아직 연결하지 않았어요. 추천은 예시 데이터와 정해진 규칙으로 동작해요.',
     asCustomer: '고객으로 시작하기', asOwner: '점장으로 시작하기', heroSmall: '크루즈 관광객을 위한 제주 원도심 안내', hero1: '배 시간은 여유 있게,', hero2: '골목은 더 가까이', welcomeNote: '로그인 없이 체험하는 시연용이에요. 가게와 시간은 모두 예시 데이터예요.',
     title: '물때타이머', tagline: '배 시간에서 거꾸로 짜는 골목 코스',
     delayBtn: '시연: {n}분 지연', delaySet: '시연: 지연 시간 입력', demoAsk: '모두 몇 분 늦었나요?', demoEx: '예: 20', demoNote: '숫자를 쓰면 바로 반영돼요. 다시 쓰면 더하지 않고 바꿔 계산하고, 지우면 원래 코스로 돌아가요.', demoBad: '0~{n} 사이 숫자만 써 주세요. 코스는 바꾸지 않았어요.', demoHint: '코스가 나온 뒤에 쓸 수 있어요.', delayOff: '지연을 없애고 원래 코스로 돌아왔어요.',
@@ -61,6 +62,7 @@
     k_interest: '관심사', k_pay: '결제수단', k_refund: '환급 창구', k_early: '일찍 복귀'
   };
   const zh = {
+    aiNote: '本原型用于展示服务流程，尚未接入真正的AI。推荐由示例数据和固定规则生成。',
     asCustomer: '以游客身份开始', asOwner: '以店主身份开始', heroSmall: '为邮轮游客准备的济州老城区指南', hero1: '登船时间留有余地，', hero2: '小巷风景更近一步', welcomeNote: '无需登录的演示版。店铺和时间均为示例数据。',
     title: '물때타이머', tagline: '从登船时间倒推的小巷路线',
     delayBtn: '演示：延误{n}分钟', delaySet: '演示：输入延误时间', demoAsk: '一共晚了多少分钟？', demoEx: '例：20', demoNote: '输入数字后立即生效。重新输入会替换而不是累加，清空则恢复原路线。', demoBad: '请只输入0~{n}之间的数字。路线未改变。', demoHint: '生成路线后才能输入。', delayOff: '已取消延误，恢复原路线。',
@@ -122,6 +124,7 @@
     k_interest: '兴趣', k_pay: '付款方式', k_refund: '退税柜台', k_early: '提前返回'
   };
   const en = {
+    aiNote: 'This prototype shows how the service flows. No real AI is connected yet. Recommendations use sample data and fixed rules.',
     asCustomer: 'Start as a visitor', asOwner: 'Start as a shop owner', heroSmall: 'Jeju old-town guide for cruise visitors', hero1: 'Keep time for your ship,', hero2: 'get closer to the alleys', welcomeNote: 'A demo with no login. All shops and times are sample data.',
     title: '물때타이머', tagline: 'Old-town walks planned back from your ship time',
     delayBtn: 'Demo: {n} min late', delaySet: 'Demo: enter a delay', demoAsk: 'How many minutes late in total?', demoEx: 'e.g. 20', demoNote: 'Applied as you type. A new number replaces the old one instead of adding to it. Clear it to get the original course back.', demoBad: 'Enter a number from 0 to {n}. The course was not changed.', demoHint: 'Available once your course is ready.', delayOff: 'Delay removed. This is your original course again.',
@@ -183,6 +186,7 @@
     k_interest: 'Interests', k_pay: 'Payment', k_refund: 'Refund counter', k_early: 'Early return'
   };
   const ja = {
+    aiNote: 'この試作版はサービスの流れを示すためのもので、実際のAIはまだ接続していません。おすすめはサンプルデータと決まったルールで動きます。',
     asCustomer: 'お客様として始める', asOwner: '店長として始める', heroSmall: 'クルーズ観光客のための済州旧市街ガイド', hero1: '船の時間には余裕を、', hero2: '路地はもっと近くに', welcomeNote: 'ログイン不要のデモです。お店と時間はすべてサンプルデータです。',
     title: '물때타이머', tagline: '船の時間から逆算する路地さんぽコース',
     delayBtn: 'デモ：{n}分遅れ', delaySet: 'デモ：遅れ時間を入力', demoAsk: '全部で何分遅れましたか？', demoEx: '例：20', demoNote: '数字を入力するとすぐ反映されます。書き直すと加算せずに置き換え、消すと元のコースに戻ります。', demoBad: '0~{n}の数字だけを入力してください。コースは変えていません。', demoHint: 'コースが出た後に入力できます。', delayOff: '遅れをなくし、元のコースに戻しました。',

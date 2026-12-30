@@ -66,7 +66,8 @@ const scenarios = {
     assert.equal(await p.locator('#demo button').count(), 0);
     for (const l of ['zh', 'en', 'ja', 'ko']) {
       await p.click(`[data-lang=${l}]`); await p.ok();
-      const [lang, last] = await p.evaluate(() => [document.querySelector('.lang').getBoundingClientRect(), document.querySelector('.welcome > .muted').getBoundingClientRect()].map(r => [r.top, r.bottom]));
+      assert.ok(await p.evaluate(l => { const e = document.querySelector('#ai-status'); return e.textContent === I18n.dict[l].aiNote && e.previousElementSibling.textContent === I18n.dict[l].welcomeNote; }, l), l + ': AI 안내가 예시 데이터 안내 바로 아래');
+      const [lang, last] = await p.evaluate(() => [document.querySelector('.lang').getBoundingClientRect(), document.querySelector('#ai-status').getBoundingClientRect()].map(r => [r.top, r.bottom]));
       assert.ok(lang[0] >= last[1] && lang[1] <= 740, l + ': 스크롤 없이 화면 맨 아래에 보인다');
     }
     assert.equal(new Set(await p.$$eval('.lang button', l => l.map(b => b.getBoundingClientRect().top))).size, 1, '언어 버튼이 한 줄');
