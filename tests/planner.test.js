@@ -57,19 +57,54 @@ test('조건: 긴 도보를 피하면 도보 합계가 상한 이하', () => {
   assert.ok(P.plan(ctx({ cond: cond({ avoid: ['longwalk'] }) })).walking <= P.MAX_WALK);
 });
 
-test('관심사를 먼저 채우고, 고르지 않은 종류만 extra로 표시', () => {
-  const p = P.plan(ctx({ cond: cond({ interest: ['cafe'] }) }));
-  const cats = p.stops.map(s => store(s.id).cat);
-  assert.equal(cats.filter(c => c === 'cafe').length, 2);
-  p.stops.forEach(s => assert.equal(s.extra, store(s.id).cat !== 'cafe'));
+test('고르지 않은 종류는 자동으로 넣지 않는다', () => {
+  for (const cat of ['cafe', 'souvenir', 'snack', 'craft'])
+    assert.ok(P.plan(ctx({ cond: cond({ interest: [cat] }) })).stops.every(s => store(s.id).cat === cat && !s.extra));
   assert.ok(P.plan(ctx()).stops.every(s => !s.extra), '관심사를 안 골랐으면 표시 없음');
+});
+
+test('한 곳 더 추가: 지금 코스를 지키고 고르지 않은 종류 한 곳만, 여유 30분 안에서', () => {
+  const c = ctx({ cond: cond({ interest: ['cafe'] }) });
+  const before = ids(P.plan(c)), add = P.addOne(c, before);
+  const p = P.plan({ ...c, cond: add.cond, prefer: before });
+  assert.deepEqual(ids(p).sort(), [...before, add.id].sort());
+  assert.deepEqual(p.stops.filter(s => s.extra).map(s => s.id), [add.id]);
+  assert.ok(p.end <= c.leaveAt - P.SPARE);
+  assert.equal(P.addOne({ ...c, cond: add.cond }, ids(p)), null, '최대 3곳');
+  const tight = ctx({ deadline: 885, cond: cond({ interest: ['cafe'] }) });
+  assert.equal(P.addOne(tight, ids(P.plan(tight))), null, '시간이 없으면 제안하지 않음');
+});
+
+test('빠듯한 일정(15:00, 20분): 20분 지연이면 어느 단계든 안 간 가게가 빠지고 이유는 시간', () => {
+  const cats = ['cafe', 'souvenir', 'snack', 'craft'];
+  for (let m = 0; m < 16; m++) for (const pay of [[], ['alipay'], ['wechat'], ['card'], ['cash']]) for (const refund of [false, true]) {
+    let c = ctx({ deadline: 900, cond: cond({ interest: cats.filter((_, i) => m >> i & 1), pay, refund }) });
+    let p = P.plan(c);
+    assert.ok(p.storeCount);
+    while (p && p.storeCount) {
+      const before = ids(p), late = { ...c, now: c.now + 20 }, q = P.plan({ ...late, prefer: before }), kept = q ? ids(q) : [];
+      const gone = before.filter(id => id !== 'r' && !kept.includes(id));
+      assert.ok(gone.length, JSON.stringify([c.cond, c.visited]));
+      for (const id of gone) assert.equal(P.whyDropped(late, id, kept).why, 'time');
+      const s = p.stops[0];
+      c = { ...c, now: s.depart, pos: store(s.id), visited: [...c.visited, s.id] };
+      p = P.plan({ ...c, prefer: before });
+    }
+  }
+});
+
+test('빠진 이유: 휴무와 조건', () => {
+  const closed = STORES.map(s => s.id === 'a' ? { ...s, closed: true } : s);
+  assert.equal(P.whyDropped(ctx({ stores: closed }), 'a', []).why, 'closed');
+  assert.equal(P.whyDropped(ctx({ cond: cond({ pay: ['cash'] }) }), 'f', []).why, 'cond');
 });
 
 test('휴무: 닫은 가게는 빠진다', () => {
   const only = cond({ interest: ['cafe'], avoid: ['crowd'] });
   assert.ok(ids(P.plan(ctx({ cond: only }))).includes('a'));
   const closed = STORES.map(s => s.id === 'a' ? { ...s, closed: true } : s);
-  assert.ok(!ids(P.plan(ctx({ cond: only, stores: closed }))).includes('a'));
+  assert.equal(P.plan(ctx({ cond: only, stores: closed })), null, '맞는 가게가 그곳뿐이면 다른 종류로 채우지 않는다');
+  assert.ok(!ids(P.plan(ctx({ cond: cond(), stores: closed }))).includes('a'));
 });
 
 test('지연: 방문한 곳은 빼고 현재 위치에서 나머지만 다시 짠다', () => {
@@ -116,6 +151,19 @@ test('조건 풀기: 제안한 조건을 풀면 항상 가게가 있는 코스�
         }
       }
   assert.ok(none > 0);
+});
+
+test('교통수단별 예시 시간: 가까우면 도보만, 멀면 버스·택시도', () => {
+  assert.deepEqual(P.modes(HOME, { x: 1, y: 2 }), { meters: 210, walk: 3 });
+  assert.deepEqual(P.modes(HOME, { x: 8, y: 6 }), { meters: 980, walk: 14, bus: 12, taxi: 7 });
+});
+
+test('방문이 적은 가게: 같은 조건이면 먼저, 고른 조건을 넘어서지는 않는다', () => {
+  const twin = (id, visits, cat = 'cafe') => ({ ...store('a'), id, visits, cat });
+  const pick = (stores, interest) => ids(P.plan(ctx({ deadline: 890, stores, cond: cond({ interest }) })));   // 한 곳만 들를 수 있는 시간
+  assert.deepEqual(pick([twin('x', 100), twin('y', 10)], ['cafe']), ['y']);
+  assert.deepEqual(pick([twin('y', 10), twin('x', 100)], ['cafe']), ['y']);
+  assert.deepEqual(pick([twin('x', 100), twin('y', 10, 'craft'), twin('z', 90, 'craft')], ['cafe']), ['x']);
 });
 
 test('카페 요청(must)과 다른 코스(exclude)', () => {

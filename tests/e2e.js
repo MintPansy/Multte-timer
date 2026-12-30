@@ -1,4 +1,4 @@
-/* 설치된 Chrome(또는 E2E_CHANNEL=msedge)으로 전체 흐름을 확인한다. 시나리오는 서로 독립이라 동시에 돈다. */
+/* 설치된 Chrome(또는 E2E_CHANNEL=msedge)으로 전체 흐름을 확인한다. 시나리오는 서로 독립이라 4개씩 동시에 돈다. */
 const assert = require('node:assert/strict');
 const http = require('node:http');
 const fs = require('node:fs');
@@ -80,6 +80,43 @@ const scenarios = {
     assert.ok(!(await p.stops()).some(s => 'ag'.includes(s)) && (await p.stops()).some(s => 'ce'.includes(s)));
     await p.ok();
   },
+  async '빠듯한 일정: 지연으로 빠진 가게와 이유'(p) {
+    await p.click('[data-act=tight]'); await p.ok();
+    assert.match(await p.textContent('#usable'), /100분/);
+    await p.click('[data-act=chat]'); await p.click('[data-opt=cafe]'); await p.click('[data-opt=souvenir]');
+    for (let i = 0; i < 3; i++) await p.click('[data-act=next]');
+    await p.click('[data-opt=no]');
+    const [first, ...rest] = await p.stops();
+    assert.ok(rest.length);
+    await p.click(`[data-visit=${first}]`); await p.click('[data-act=delay]');
+    const now = await p.stops(), gone = rest.filter(s => !now.includes(s));
+    assert.ok(gone.length); assert.equal(await p.locator(`[data-done=${first}]`).count(), 1);
+    const note = await p.locator('.notice').first().innerText();
+    for (const id of gone) assert.ok(note.includes(await p.evaluate(i => nameOf(i), id)));
+    assert.match(note, /복귀 여유 30분에서 \d+분이 모자라요/);
+    await p.click('[data-lang=zh]'); assert.match(await p.locator('.notice').first().innerText(), /已移除.*会少\d+分钟/); await p.ok();
+  },
+  async '한 곳 더 추가와 타임라인'(p) {
+    await p.toResult(['craft']);
+    const before = await p.stops();
+    assert.equal(await p.locator('.tag', { hasText: '추가 추천' }).count(), 0);
+    await p.click('[data-act=more]');
+    const after = await p.stops();
+    assert.equal(after.length, before.length + 1); assert.ok(before.every(s => after.includes(s)));
+    assert.equal(await p.locator('.tag', { hasText: '추가 추천' }).count(), 1);
+    assert.equal(await p.locator('[data-act=more]').count(), 0);
+    const line = await p.locator('.timeline').innerText();
+    for (const id of after) assert.ok(line.includes(await p.evaluate(i => nameOf(i), id)));
+    assert.equal(line.match(/도보 \d+분 · \d+m/g).length, after.length + 1);
+    assert.match(line, /버스 \d+분[\s\S]*택시 \d+분[\s\S]*셔틀 20분[\s\S]*탑승 마감 17:00/);
+    assert.match(line, /(오래된|숨은) 가게 \(예시\)/);
+    assert.equal(await p.locator('.map circle.rest').count(), after.length);
+    assert.ok(!/visits|평점|순위/.test(await p.locator('.phone').innerHTML())); await p.ok();
+    await p.reload(); await p.toResult(['cafe']);
+    await p.fill('#msg', '카페 빼줘'); await p.press('#msg', 'Enter');
+    assert.deepEqual(await p.stops(), [], '마지막 관심사를 빼도 다른 종류가 자동으로 들어오지 않는다');
+    await p.click('#why [data-act=more]'); assert.equal((await p.stops()).length, 1);
+  },
   async '60분인데 코스가 없으면 이유와 풀 조건'(p) {
     await p.click('[data-act=time]'); await p.fill('#dl', '14:20'); await p.click('[data-act=chat]');
     await p.click('[data-act=next]'); await p.click('[data-act=next]');
@@ -97,12 +134,13 @@ const scenarios = {
     await p.fill('#m-price0', ''); await p.click('[data-m=confirm]');
     assert.match(await p.textContent('#e-price0'), /숫자/);
     assert.equal(await p.evaluate(() => localStorage.getItem(Merchant.KEY)), null);
-    await p.fill('#m-price0', '4,900'); await p.fill('#m-name0', '<b>콜드브루</b>'); await p.fill('#m-zh0', '冷萃咖啡');
+    await p.fill('#m-price0', '4,900'); await p.fill('#m-name0', '<b>콜드브루</b>'); await p.fill('#m-zh0', '冷萃咖啡'); await p.fill('#m-en0', 'Cold brew'); await p.fill('#m-ja0', 'コールドブリュー');
     await p.click('[data-mpay=cash]'); await p.click('[data-mpay=wechat]'); await p.ok();
     await p.click('[data-tab=T]'); assert.ok(!(await card()).includes('冷萃咖啡'), '확인 완료 전에는 반영 안 됨');
     await p.click('[data-tab=M]'); await p.click('[data-m=confirm]'); await p.click('[data-tab=T]');
     const c = await card();
     for (const x of ['4,900', '冷萃咖啡', '柑橘拿铁', '위챗페이', '&lt;b&gt;']) assert.ok(c.includes(x), x);
+    for (const [l, x] of [['en', 'Cold brew'], ['ja', 'コールドブリュー'], ['ko', '冷萃咖啡']]) { await p.click(`[data-lang=${l}]`); assert.ok((await card()).includes(x), x); }
     await p.click('[data-tab=M]'); await p.click('[data-m=closed]'); await p.click('[data-m=confirm]'); await p.click('[data-tab=T]');
     assert.ok(!(await p.stops()).includes('a')); assert.match(await p.locator('.notice').first().textContent(), /빠진 곳: 카페 A/);
     await p.reload(); await p.click('[data-tab=M]');
@@ -110,31 +148,6 @@ const scenarios = {
     assert.equal(await p.getAttribute('[data-m=closed]', 'aria-pressed'), 'true');
     await p.click('[data-m=reset]'); await p.reload(); await p.click('[data-tab=M]');
     assert.equal(await p.inputValue('#m-price0'), '4500');
-  },
-  async '중국어: 모든 관광객 화면'(p) {
-    await p.click('[data-lang=zh]');
-    // 메뉴 원래 이름과 직원에게 보여 줄 문장, 언어 버튼만 한글을 허용한다.
-    const clean = async () => {
-      const left = await p.evaluate(() => {
-        const c = document.body.cloneNode(true);
-        c.querySelectorAll('script, [lang=ko], .menu b').forEach(e => e.remove());
-        return (c.textContent + [...c.querySelectorAll('[aria-label]:not(.lang),[placeholder]')].map(e => e.getAttribute('aria-label') + e.getAttribute('placeholder')).join()).match(/[가-힣]+/g);
-      });
-      assert.equal(left, null); await p.ok();
-    };
-    await clean(); await p.click('[data-act=time]'); await clean(); await p.click('[data-act=chat]');
-    for (const o of ['cafe', 'alipay', 'spicy']) { await clean(); await p.click(`[data-opt=${o}]`); await p.click('[data-act=next]'); }
-    await clean(); await p.click('[data-opt=yes]');
-    for (const s of await p.locator('summary').all()) await s.click();
-    for (const q of ['lesswalk', 'cafe', 'crowd', 'early', 'other']) await p.click(`[data-quick=${q}]`);
-    await p.fill('#msg', '你好'); await p.press('#msg', 'Enter');
-    await p.locator('[data-nav]').first().click(); await clean();
-    await p.locator('[data-visit]').first().click(); await clean();
-    for (let i = 0; i < 9; i++) await p.click('[data-act=delay]');
-    await clean();
-    assert.equal(await p.getAttribute('html', 'lang'), 'zh-CN');
-    await p.reload(); assert.equal(await p.getAttribute('html', 'lang'), 'zh-CN');
-    await p.click('[data-lang=ko]'); assert.match(await p.textContent('h1'), /물때타이머/);
   },
   async '실제 시각과 저장소 차단'(p) {
     await p.addInitScript(() => Object.defineProperty(window, 'localStorage', { get() { throw new Error('blocked'); } }));
@@ -153,11 +166,39 @@ const scenarios = {
   }
 };
 
+for (const [lang, code] of [['zh', 'zh-CN'], ['en', 'en'], ['ja', 'ja']]) scenarios[`${lang}: 모든 관광객 화면`] = async p => {
+  await p.click(`[data-lang=${lang}]`);
+  // 메뉴 원래 이름과 직원에게 보여 줄 문장, 언어 버튼만 한글을 허용한다.
+  const clean = async () => {
+    const left = await p.evaluate(() => {
+      const c = document.body.cloneNode(true);
+      c.querySelectorAll('script, [lang=ko], .menu b').forEach(e => e.remove());
+      return (c.textContent + [...c.querySelectorAll('[aria-label]:not(.lang),[placeholder]')].map(e => e.getAttribute('aria-label') + e.getAttribute('placeholder')).join()).match(/[가-힣]+/g);
+    });
+    assert.equal(left, null); await p.ok();
+  };
+  await clean(); await p.click('[data-act=time]'); await clean(); await p.click('[data-act=chat]');
+  for (const o of ['cafe', 'alipay', 'spicy']) { await clean(); await p.click(`[data-opt=${o}]`); await p.click('[data-act=next]'); }
+  await clean(); await p.click('[data-opt=yes]');
+  for (const s of await p.locator('summary').all()) await s.click();
+  assert.ok((await p.locator('.menu').first().innerHTML()).includes(await p.evaluate(l => esc(storeOf(S.plan.stops.find(s => s.id !== 'r').id).menu[0][l]), lang)));
+  for (const q of ['lesswalk', 'cafe', 'crowd', 'early', 'other']) await p.click(`[data-quick=${q}]`);
+  await p.fill('#msg', '??'); await p.press('#msg', 'Enter');
+  await p.locator('[data-nav]').first().click(); await clean();
+  await p.locator('[data-visit]').first().click(); await clean();
+  for (let i = 0; i < 9; i++) await p.click('[data-act=delay]');
+  await clean();
+  assert.equal(await p.getAttribute('html', 'lang'), code);
+  await p.reload(); assert.equal(await p.getAttribute('html', 'lang'), code);
+  await p.click('[data-lang=ko]'); assert.match(await p.textContent('h1'), /물때타이머/);
+  };
+
 (async () => {
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${server.address().port}/`;
   const browser = await chromium.launch({ channel: process.env.E2E_CHANNEL || 'chrome' });
-  const results = await Promise.all(Object.entries(scenarios).map(async ([name, run]) => {
+  const queue = Object.entries(scenarios), results = [];
+  const runOne = async ([name, run]) => {
     const context = await browser.newContext({ viewport: { width: 360, height: 740 }, timezoneId: 'Asia/Shanghai' });
     const p = await context.newPage(), errors = [];
     p.setDefaultTimeout(8000);
@@ -178,7 +219,8 @@ const scenarios = {
     } catch (e) {
       console.log('✖', name, '\n', e.stack.split('\n').slice(0, 14).join('\n'), errors); return false;
     } finally { await context.close(); }
-  }));
+  };
+  await Promise.all(Array.from({ length: 4 }, async () => { while (queue.length) results.push(await runOne(queue.shift())); }));
   await browser.close(); server.close();
   process.exitCode = results.every(Boolean) ? 0 : 1;
 })();

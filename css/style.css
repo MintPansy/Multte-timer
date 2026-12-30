@@ -16,7 +16,9 @@ body {
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
-:lang(zh) { word-break: normal }
+:lang(zh), :lang(ja) { word-break: normal }
+:lang(en) { font-family: Pretendard, system-ui, sans-serif }
+:lang(ja) { font-family: "Hiragino Sans", "Yu Gothic UI", Meiryo, system-ui, sans-serif }
 h1, h2, p { margin: 0 }
 h2 { font-size: 18px }
 .demo, .phone { max-width: 420px; margin: 0 auto; padding: 12px }
@@ -87,18 +89,42 @@ h3 { margin: 0; font-size: 18px }
 .say { background: #f7f2ec; border-radius: 8px; padding: 8px; font-weight: 600 }
 .two > button { flex: 1 }
 .mock { background: #f7f2ec; border-radius: 8px; padding: 8px }
-.map { display: block; width: 100%; max-width: 340px; margin-inline: auto }
-.map text { font-size: 16px; font-weight: 700; text-anchor: middle; fill: #fff }
-.map rect { fill: var(--navy) }
-.map circle.rest { fill: var(--orange) }
-.map circle.past { fill: var(--gray) }
-.map polyline { fill: none; stroke-width: 3 }
-.map polyline.rest { stroke: var(--orange) }
+.map { display: block; width: 100%; border-radius: 12px }
+.map text { font-size: 16px; font-weight: 700 }
+.map .pin { fill: #fff; text-anchor: middle }
+.map .place { fill: #46525d; font-weight: 600; paint-order: stroke; stroke: #fff; stroke-width: 4px }
+.map .land { fill: #f3efe8 }
+.map .sea { fill: #bfdff0 }
+.map .stream { fill: none; stroke: #bfdff0; stroke-width: 6 }
+.map polyline { fill: none; stroke-width: 3; stroke: var(--orange) }
 .map polyline.past { stroke: var(--gray); stroke-dasharray: 5 5 }
+.map circle { fill: var(--orange) }
+.map circle.past { fill: var(--gray) }
+.map circle.home { fill: var(--navy) }
+.timeline { list-style: none; margin: 0 0 12px; padding: 0 }
+.timeline li { position: relative; display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 8px; padding-bottom: 12px }
+.timeline li:not(:last-child)::before { content: ""; position: absolute; left: 15px; top: 0; bottom: 0; border-left: 2px solid var(--orange) }
+.timeline li.past::before { border-left: 2px dashed var(--gray) !important }
+.timeline .dot { position: relative; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--orange); color: #fff; font-weight: 700 }
+.timeline .dot.home { background: var(--navy) }
+.timeline .past .dot, .timeline .past.leg .dot { background: var(--gray); color: #fff }
+.timeline li.past > .dot { background: var(--gray) }
+.timeline .leg .dot { background: #fff; color: inherit }
+.timeline .card { margin: 0; padding: 12px }
+.node { padding-top: 4px }
+.modes { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center }
+.mode { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 2px 8px }
+.mode.fast { border-color: var(--navy); color: var(--navy); font-weight: 700 }
+.head { display: flex; gap: 8px; justify-content: space-between }
+.thumb { flex: none; width: 60px; height: 60px; border-radius: 12px; display: grid; place-items: center; font-size: 30px; background: #f7f2ec }
+.thumb.cafe { background: #f1e2d3 } .thumb.souvenir { background: #fde3d3 } .thumb.snack { background: #fbeec5 } .thumb.craft { background: #dcebf3 }
+.tag.pick { border-color: var(--gray); color: #46525d }
+.story { background: #f7f2ec; border-radius: 8px; padding: 8px }
 @media (min-width: 700px) { .phone { border: 10px solid #14212b; border-radius: 36px; margin: 16px auto; background: var(--bg) } }
 .wide { width: 100%; min-height: 60px; font-size: 18px; font-weight: 700 }
 .merchant input { min-height: 56px; font-size: 18px; scroll-margin-block: 24px 160px }
 .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
 .confirm { position: sticky; bottom: 0; background: var(--bg); padding: 12px 0; border-top: 1px solid var(--line); margin-top: 12px }
 .confirm p { margin-bottom: 8px }
-.lang { display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 8px }
+.lang button { padding: 8px 10px }
+.lang { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-bottom: 8px }
