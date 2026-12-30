@@ -101,3 +101,4 @@ h3 { margin: 0; font-size: 18px }
 .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
 .confirm { position: sticky; bottom: 0; background: var(--bg); padding: 12px 0; border-top: 1px solid var(--line); margin-top: 12px }
 .confirm p { margin-bottom: 8px }
+.lang { display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 8px }

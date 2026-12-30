@@ -152,14 +152,24 @@ function handle(found) {
 const QUICK = { lesswalk: { type: 'lesswalk' }, cafe: { type: 'add', cat: 'cafe' }, crowd: { type: 'crowd' }, early: { type: 'early' }, other: { type: 'other' } };
 
 // --- 화면 ---
+const LANG_KEY = 'multte.lang';
+try { I18n.lang = localStorage.getItem(LANG_KEY); } catch { /* 저장소가 막혀 있으면 한국어로 시작 */ }
+function setLang(v) {
+  I18n.lang = v;
+  try { localStorage.setItem(LANG_KEY, v); } catch { /* 이번 화면에서만 적용 */ }
+}
+const langBar = () => `<div class="lang" role="group" aria-label="언어 / 语言">
+  ${[['ko', 'ko', '한국어'], ['zh', 'zh-CN', '简体中文']].map(([v, code, label]) => toggle(`data-lang="${v}" lang="${code}"`, I18n.lang === v, label)).join('')}</div>`;
 const $ = s => document.querySelector(s);
 function render() {
+  document.documentElement.lang = I18n.lang === 'zh' ? 'zh-CN' : 'ko';
+  document.title = t('title');
   $('#demo').innerHTML = `
     <button data-tab="T" class="${tab === 'T' ? 'on' : ''}">${t('tabTourist')}</button>
     <button data-tab="M" class="${tab === 'M' ? 'on' : ''}">${t('tabMerchant')}</button>
     <button data-act="delay" ${tab === 'T' && S.step === 'result' ? '' : 'disabled'}>${t('delayBtn')}</button>
     <p class="muted">${t(S.clock === 'live' ? 'sampleLive' : 'sample')}</p>`;
-  $('#app').innerHTML = tab === 'T' ? touristView() : merchantView();
+  $('#app').innerHTML = tab === 'T' ? langBar() + touristView() : merchantView();
 }
 const showLastMessage = () => $('[role=log]').lastElementChild.scrollIntoView({ block: 'center' });
 
@@ -206,6 +216,7 @@ document.addEventListener('click', e => {
   if (!b) return;
   const d = b.dataset, before = S.step + tab;
   if (d.tab) { tab = d.tab; M.msg = ''; }
+  else if (d.lang) setLang(d.lang);
   else if (d.travel) S.travel = +d.travel;
   else if (d.clock) S.clock = d.clock;
   else if (d.opt) choose(d.q, d.opt);
@@ -219,6 +230,7 @@ document.addEventListener('click', e => {
   else if (d.act) acts[d.act]();
   else return;
   render();
+  if (d.lang) return $(`[data-lang=${d.lang}]`).focus();
   if (d.quick) return showLastMessage();
   if (d.edit) return $(`[data-q=${d.edit}]`).scrollIntoView({ block: 'center' });
   if (d.mpay || d.m === 'closed') $(d.mpay ? `[data-mpay=${d.mpay}]` : '[data-m=closed]').focus();
