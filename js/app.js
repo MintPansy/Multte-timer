@@ -8,7 +8,7 @@ const fresh = () => ({
   q: 0, edit: null, answered: false,
   cond: Planner.emptyCond(), visited: [], plan: null, shown: [], notice: null, nav: null, log: []
 });
-let S = fresh(), tab = 'T';
+let S = fresh(), tab = 'W';   // W 시작 화면, T 관광객, M 사장님
 
 // --- 가게 정보 ---
 let saved = Merchant.load(storage, BASE_A);
@@ -60,8 +60,9 @@ function visit(id) {
   replan(true);
 }
 function delay() {
-  S.shift += 20;
-  S.notice = [['delayed'], ...droppedNote(replan(true))];
+  const n = demo.min;
+  S.shift += n;
+  S.notice = [['delayed', { n }], ...droppedNote(replan(true))];
 }
 function showResult(note) {
   S.answered = true; S.edit = null; S.step = 'result';
@@ -167,16 +168,21 @@ function setLang(v) {
 const langBar = () => `<div class="lang" role="group" aria-label="언어 / 语言 / Language / 言語">
   ${[['ko', 'ko', '한국어'], ['zh', 'zh-CN', '简体中文'], ['en', 'en', 'English'], ['ja', 'ja', '日本語']].map(([v, code, label]) => toggle(`data-lang="${v}" lang="${code}"`, I18n.lang === v, label)).join('')}</div>`;
 const $ = s => document.querySelector(s);
+// 시연 설정: 버튼을 누르면 몇 분 늦을지 고르고 적용한다.
+const demo = { open: false, min: 20 };
+const demoView = () => `<button data-act="demo" aria-expanded="${demo.open}">${t('delayBtn', { n: demo.min })} ${demo.open ? '▴' : '▾'}</button>
+  ${demo.open ? `<div class="card stack"><p><b>${t('demoAsk')}</b></p>
+    <div class="chips">${[10, 20, 30, 40].map(n => toggle(`data-delay="${n}"`, demo.min === n, t('min', { n }))).join('')}</div>
+    <button class="primary" data-act="delay" ${S.step === 'result' ? '' : 'disabled'}>${t('demoApply', { n: demo.min })}</button>
+    ${S.step === 'result' ? '' : `<p class="muted">${t('demoHint')}</p>`}</div>` : ''}`;
 function render() {
   document.documentElement.lang = I18n.code;
   document.title = t('title');
-  $('#demo').innerHTML = `
-    <button data-tab="T" class="${tab === 'T' ? 'on' : ''}">${t('tabTourist')}</button>
-    <button data-tab="M" class="${tab === 'M' ? 'on' : ''}">${t('tabMerchant')}</button>
-    <button data-act="tight">${t('tightBtn')}</button>
-    <button data-act="delay" ${tab === 'T' && S.step === 'result' ? '' : 'disabled'}>${t('delayBtn')}</button>
+  document.body.classList.toggle('start', tab === 'W');
+  $('#hero').innerHTML = heroView();
+  $('#demo').innerHTML = tab === 'W' ? '' : `${tab === 'T' ? demoView() : ''}
     <p class="muted">${t(S.clock === 'live' ? 'sampleLive' : 'sample')}</p>`;
-  $('#app').innerHTML = tab === 'T' ? langBar() + touristView() : merchantView();
+  $('#app').innerHTML = tab === 'W' ? welcomeView() : tab === 'T' ? touristView() + langBar() : merchantView();
 }
 const showLastMessage = () => $('[role=log]').lastElementChild.scrollIntoView({ block: 'center' });
 
@@ -187,9 +193,9 @@ const acts = {
   next() { S.q++; },
   edited() { S.edit = null; if (S.answered) showResult('changed'); },
   recalc() { S.notice = [['recalced'], ...droppedNote(replan(true))]; },
-  reset() { S = fresh(); },
-  // 시연용: 마감 15:00, 배까지 20분
-  tight() { S = { ...fresh(), step: 'time', deadline: 15 * 60, travel: 20 }; tab = 'T'; },
+  home() { tab = 'W'; M.msg = ''; },
+  reset() { S = fresh(); tab = 'W'; },
+  demo() { demo.open = !demo.open; },
   more() {
     const add = extraStop();
     if (!add) return;
@@ -233,6 +239,7 @@ document.addEventListener('click', e => {
   const d = b.dataset, before = S.step + tab;
   if (d.tab) { tab = d.tab; M.msg = ''; }
   else if (d.lang) setLang(d.lang);
+  else if (d.delay) demo.min = +d.delay;
   else if (d.travel) S.travel = +d.travel;
   else if (d.clock) S.clock = d.clock;
   else if (d.opt) choose(d.q, d.opt);
@@ -246,6 +253,7 @@ document.addEventListener('click', e => {
   else if (d.act) acts[d.act]();
   else return;
   render();
+  if (d.delay || d.act === 'demo') return $(d.delay ? `[data-delay="${d.delay}"]` : '[data-act=demo]').focus();
   if (d.lang) return $(`[data-lang=${d.lang}]`).focus();
   if (d.quick) return showLastMessage();
   if (d.edit) return $(`[data-q=${d.edit}]`).scrollIntoView({ block: 'center' });

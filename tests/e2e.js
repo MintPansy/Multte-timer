@@ -50,16 +50,32 @@ const scenarios = {
     const [first, ...rest] = await p.stops();
     await p.click(`[data-visit=${first}]`);
     assert.deepEqual(await p.stops(), rest);
-    await p.click('[data-act=delay]');
+    await p.delay();
     assert.deepEqual(await p.stops(), rest);
     assert.equal(await p.locator(`[data-done=${first}]`).count(), 1);
-    for (let i = 0; i < 9; i++) await p.click('[data-act=delay]');
+    for (let i = 0; i < 9; i++) await p.delay();
     assert.equal((await p.stops()).length, 0);
     assert.match(await p.textContent('#sticky'), /바로 복귀/);
     assert.equal(await p.locator(`[data-done=${first}]`).count(), 1);
     await p.ok();
     await p.click('#cond [data-act=time]');
     assert.equal(await p.locator('[data-act=chat]').count(), 1, '여행 중에는 결과로 돌아갈 수 있다');
+  },
+  async '시작 화면: 고객·점장 입장과 맨 아래 언어 선택'(p) {
+    await p.click('[data-act=home]');
+    assert.equal(await p.locator('#demo button').count(), 0);
+    for (const l of ['zh', 'en', 'ja', 'ko']) {
+      await p.click(`[data-lang=${l}]`); await p.ok();
+      const [lang, last] = await p.evaluate(() => [document.querySelector('.lang').getBoundingClientRect(), document.querySelector('.welcome > .muted').getBoundingClientRect()].map(r => [r.top, r.bottom]));
+      assert.ok(lang[0] >= last[1] && lang[1] <= 740, l + ': 스크롤 없이 화면 맨 아래에 보인다');
+    }
+    assert.equal(new Set(await p.$$eval('.lang button', l => l.map(b => b.getBoundingClientRect().top))).size, 1, '언어 버튼이 한 줄');
+    await p.click('text=점장으로 시작하기'); assert.match(await p.textContent('h1'), /카페 A 사장님/); await p.ok();
+    await p.click('[data-act=home]'); await p.click('text=고객으로 시작하기');
+    assert.equal(await p.locator('[data-act=time]').count(), 1);
+    assert.ok(await p.evaluate(() => document.querySelector('.lang') === document.querySelector('#app').lastElementChild));
+    await p.setViewportSize({ width: 1280, height: 800 }); await p.click('[data-act=home]'); await p.ok();
+    assert.ok(await p.locator('#hero').isVisible());
   },
   async '빠른 답장과 자유 입력'(p) {
     await p.toResult(['craft']);
@@ -81,14 +97,14 @@ const scenarios = {
     await p.ok();
   },
   async '빠듯한 일정: 지연으로 빠진 가게와 이유'(p) {
-    await p.click('[data-act=tight]'); await p.ok();
+    await p.click('[data-act=time]'); await p.fill('#dl', '15:00');
     assert.match(await p.textContent('#usable'), /100분/);
     await p.click('[data-act=chat]'); await p.click('[data-opt=cafe]'); await p.click('[data-opt=souvenir]');
     for (let i = 0; i < 3; i++) await p.click('[data-act=next]');
     await p.click('[data-opt=no]');
     const [first, ...rest] = await p.stops();
     assert.ok(rest.length);
-    await p.click(`[data-visit=${first}]`); await p.click('[data-act=delay]');
+    await p.click(`[data-visit=${first}]`); await p.delay();
     const now = await p.stops(), gone = rest.filter(s => !now.includes(s));
     assert.ok(gone.length); assert.equal(await p.locator(`[data-done=${first}]`).count(), 1);
     const note = await p.locator('.notice').first().innerText();
@@ -112,7 +128,7 @@ const scenarios = {
     assert.match(line, /(오래된|숨은) 가게 \(예시\)/);
     assert.equal(await p.locator('.map circle.rest').count(), after.length);
     assert.ok(!/visits|평점|순위/.test(await p.locator('.phone').innerHTML())); await p.ok();
-    await p.reload(); await p.toResult(['cafe']);
+    await p.reload(); await p.click('[data-tab=T]'); await p.toResult(['cafe']);
     await p.fill('#msg', '카페 빼줘'); await p.press('#msg', 'Enter');
     assert.deepEqual(await p.stops(), [], '마지막 관심사를 빼도 다른 종류가 자동으로 들어오지 않는다');
     await p.click('#why [data-act=more]'); assert.equal((await p.stops()).length, 1);
@@ -125,34 +141,60 @@ const scenarios = {
     await p.click('[data-relax="avoid:crowd"]');
     assert.equal((await p.stops()).length, 1);
   },
-  async '사장님: 검증, 저장, 휴무, 번역 확인, 초기화'(p) {
+  async '사장님: 검증, 저장, 휴무, 번역 확인, 초기화 (다른 탭의 관광객 화면에 반영)'(p) {
     await p.toResult(['cafe']);
     assert.ok((await p.stops()).includes('a'));
     const card = () => p.locator('[data-stop=a]').innerHTML();
+    const seen = text => p.waitForFunction(x => document.querySelector('[data-stop=a]')?.innerHTML.includes(x), text);
     assert.ok(!(await card()).includes('柑橘拿铁'), '확인 전 번역은 숨김');
-    await p.click('[data-tab=M]'); await p.ok();
-    await p.fill('#m-price0', ''); await p.click('[data-m=confirm]');
-    assert.match(await p.textContent('#e-price0'), /숫자/);
-    assert.equal(await p.evaluate(() => localStorage.getItem(Merchant.KEY)), null);
-    await p.fill('#m-price0', '4,900'); await p.fill('#m-name0', '<b>콜드브루</b>'); await p.fill('#m-zh0', '冷萃咖啡'); await p.fill('#m-en0', 'Cold brew'); await p.fill('#m-ja0', 'コールドブリュー');
-    await p.click('[data-mpay=cash]'); await p.click('[data-mpay=wechat]'); await p.ok();
-    await p.click('[data-tab=T]'); assert.ok(!(await card()).includes('冷萃咖啡'), '확인 완료 전에는 반영 안 됨');
-    await p.click('[data-tab=M]'); await p.click('[data-m=confirm]'); await p.click('[data-tab=T]');
+    const m = await p.context().newPage();
+    m.setDefaultTimeout(8000); m.on('dialog', d => d.accept());
+    await m.route(u => !u.href.startsWith(new URL(p.url()).origin), r => r.abort());
+    const enter = async () => { await m.goto(p.url()); await m.click('[data-tab=M]'); };
+    const ok = async () => assert.deepEqual(await m.evaluate(audit), []);
+    await enter(); await ok();
+    assert.equal(await m.locator('#demo button').count(), 0);
+    await m.fill('#m-price0', ''); await m.click('[data-m=confirm]');
+    assert.match(await m.textContent('#e-price0'), /숫자/);
+    assert.equal(await m.evaluate(() => localStorage.getItem(Merchant.KEY)), null);
+    await m.fill('#m-price0', '4,900'); await m.fill('#m-name0', '<b>콜드브루</b>');
+    await m.fill('#m-zh0', '冷萃咖啡'); await m.fill('#m-en0', 'Cold brew'); await m.fill('#m-ja0', 'コールドブリュー');
+    await m.click('[data-mpay=cash]'); await m.click('[data-mpay=wechat]'); await ok();
+    assert.ok(!(await card()).includes('冷萃咖啡'), '확인 완료 전에는 반영 안 됨');
+    await m.click('[data-m=confirm]'); await seen('冷萃咖啡');
     const c = await card();
-    for (const x of ['4,900', '冷萃咖啡', '柑橘拿铁', '위챗페이', '&lt;b&gt;']) assert.ok(c.includes(x), x);
+    for (const x of ['4,900', '柑橘拿铁', '위챗페이', '&lt;b&gt;']) assert.ok(c.includes(x), x);
     for (const [l, x] of [['en', 'Cold brew'], ['ja', 'コールドブリュー'], ['ko', '冷萃咖啡']]) { await p.click(`[data-lang=${l}]`); assert.ok((await card()).includes(x), x); }
-    await p.click('[data-tab=M]'); await p.click('[data-m=closed]'); await p.click('[data-m=confirm]'); await p.click('[data-tab=T]');
-    assert.ok(!(await p.stops()).includes('a')); assert.match(await p.locator('.notice').first().textContent(), /빠진 곳: 카페 A/);
-    await p.reload(); await p.click('[data-tab=M]');
-    assert.equal(await p.inputValue('#m-price0'), '4900');
-    assert.equal(await p.getAttribute('[data-m=closed]', 'aria-pressed'), 'true');
-    await p.click('[data-m=reset]'); await p.reload(); await p.click('[data-tab=M]');
-    assert.equal(await p.inputValue('#m-price0'), '4500');
+    await m.click('[data-m=closed]'); await m.click('[data-m=confirm]');
+    await p.waitForFunction(() => !document.querySelector('[data-stop=a]'));
+    assert.match(await p.locator('.notice').first().textContent(), /빠진 곳: 카페 A/);
+    await enter();
+    assert.equal(await m.inputValue('#m-price0'), '4900');
+    assert.equal(await m.getAttribute('[data-m=closed]', 'aria-pressed'), 'true');
+    await m.click('[data-m=reset]'); await enter();
+    assert.equal(await m.inputValue('#m-price0'), '4500');
+  },
+  async '시연 설정: 지연 시간을 골라 적용'(p) {
+    assert.equal(await p.locator('#demo button').count(), 1);
+    await p.click('[data-act=demo]'); await p.ok();
+    assert.ok(await p.isDisabled('[data-act=delay]'), '코스가 나오기 전에는 적용할 수 없다');
+    await p.click('[data-delay="40"]'); await p.toResult(['cafe']);
+    assert.match(await p.textContent('#sticky'), /출발까지 220분/);
+    await p.click('[data-act=delay]');
+    assert.match(await p.textContent('#sticky'), /출발까지 180분/);
+    assert.match(await p.locator('.notice').first().textContent(), /40분 늦어졌어요/); await p.ok();
+    await p.click('[data-act=demo]'); assert.equal(await p.locator('[data-act=delay]').count(), 0);
+    for (const width of [1000, 1280, 1920]) {
+      await p.setViewportSize({ width, height: 900 }); await p.ok();
+      assert.ok(await p.locator('#hero').isVisible(), '서비스 화면에서도 왼쪽 소개 유지');
+      const gap = await p.evaluate(() => innerWidth - document.querySelector('#app').getBoundingClientRect().right);
+      assert.ok(gap >= width * .115, '오른쪽 여백');
+    }
   },
   async '실제 시각과 저장소 차단'(p) {
     await p.addInitScript(() => Object.defineProperty(window, 'localStorage', { get() { throw new Error('blocked'); } }));
     await p.clock.install({ time: new Date('2026-05-01T05:00:00Z') });   // 한국 14:00
-    await p.reload();
+    await p.reload(); await p.click('[data-tab=T]');
     await p.click('[data-act=time]'); await p.click('[data-clock=live]');
     assert.match(await p.textContent('#usable'), /160분/);
     await p.click('[data-act=chat]');
@@ -161,7 +203,7 @@ const scenarios = {
     await p.clock.runFor(60 * 60000);
     assert.match(await p.textContent('#sticky'), /출발까지 100분.*늦어지고/s);
     await p.click('[data-act=recalc]'); assert.ok(!/늦어지고/.test(await p.textContent('#sticky')));
-    await p.click('[data-tab=M]'); await p.click('[data-m=closed]'); await p.click('[data-m=confirm]');
+    await p.click('[data-act=reset]'); await p.click('[data-tab=M]'); await p.click('[data-m=closed]'); await p.click('[data-m=confirm]');
     assert.match(await p.textContent('#mstatus'), /저장하지 못했어요/);
   }
 };
@@ -186,10 +228,10 @@ for (const [lang, code] of [['zh', 'zh-CN'], ['en', 'en'], ['ja', 'ja']]) scenar
   await p.fill('#msg', '??'); await p.press('#msg', 'Enter');
   await p.locator('[data-nav]').first().click(); await clean();
   await p.locator('[data-visit]').first().click(); await clean();
-  for (let i = 0; i < 9; i++) await p.click('[data-act=delay]');
+  for (let i = 0; i < 9; i++) await p.delay();
   await clean();
   assert.equal(await p.getAttribute('html', 'lang'), code);
-  await p.reload(); assert.equal(await p.getAttribute('html', 'lang'), code);
+  await p.reload(); await p.click('[data-tab=T]'); assert.equal(await p.getAttribute('html', 'lang'), code);
   await p.click('[data-lang=ko]'); assert.match(await p.textContent('h1'), /물때타이머/);
   };
 
@@ -207,6 +249,10 @@ for (const [lang, code] of [['zh', 'zh-CN'], ['en', 'en'], ['ja', 'ja']]) scenar
     await p.route(u => !u.href.startsWith(base), r => r.abort());   // 글꼴 CDN 없이도 동작해야 한다
     p.stops = () => p.$$eval('[data-stop]', l => l.map(e => e.dataset.stop));
     p.ok = async () => assert.deepEqual(await p.evaluate(audit), []);
+    p.delay = async () => {
+      if (!await p.locator('[data-act=delay]').count()) await p.click('[data-act=demo]');
+      await p.click('[data-act=delay]');
+    };
     p.toResult = async interests => {
       await p.click('[data-act=time]'); await p.click('[data-act=chat]');
       for (const i of interests) await p.click(`[data-opt=${i}]`);
@@ -214,7 +260,7 @@ for (const [lang, code] of [['zh', 'zh-CN'], ['en', 'en'], ['ja', 'ja']]) scenar
       await p.click('[data-opt=no]');
     };
     try {
-      await p.goto(base); await p.ok(); await run(p); assert.deepEqual(errors, []);
+      await p.goto(base); await p.ok(); await p.click('[data-tab=T]'); await p.ok(); await run(p); assert.deepEqual(errors, []);
       console.log('✔', name); return true;
     } catch (e) {
       console.log('✖', name, '\n', e.stack.split('\n').slice(0, 14).join('\n'), errors); return false;

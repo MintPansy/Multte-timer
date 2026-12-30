@@ -16,6 +16,7 @@ const header = () => `<header><h1 lang="ko">${t('title')}</h1><p>${t('tagline')}
 
 function introView() {
   return header() + `<section class="card stack">
+    <button data-act="home">${t('back')}</button>
     ${[1, 2, 3].map(i => `<p><b>${t('intro' + i)}</b><br>${t(`intro${i}d`)}</p>`).join('')}
     <button class="primary" data-act="time">${t('start')}</button></section>`;
 }

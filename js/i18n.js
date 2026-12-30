@@ -1,8 +1,9 @@
 /* 화면 문구. {이름} 자리는 t()의 두 번째 인자로 채운다. */
 (function (root) {
   const ko = {
+    asCustomer: '고객으로 시작하기', asOwner: '점장으로 시작하기', heroSmall: '크루즈 관광객을 위한 제주 원도심 안내', hero1: '배 시간은 여유 있게,', hero2: '골목은 더 가까이', welcomeNote: '로그인 없이 체험하는 시연용이에요. 가게와 시간은 모두 예시 데이터예요.',
     title: '물때타이머', tagline: '배 시간에서 거꾸로 짜는 골목 코스',
-    tabTourist: '관광객 화면', tabMerchant: '사장님 화면', delayBtn: '시연: 20분 지연', tightBtn: '시연: 빠듯한 일정',
+    delayBtn: '시연: {n}분 지연', demoAsk: '몇 분 늦은 상황으로 시연할까요?', demoApply: '지금 {n}분 지연하기', demoHint: '코스가 나온 뒤에 적용할 수 있어요.',
     sample: '예시 데이터 · 가상 상호 · 시연 시각 13:00부터 시작',
     sampleLive: '예시 데이터 · 가상 상호 · 실제 한국 시각 사용 중',
     intro1: '남은 시간에 맞는 코스', intro1d: '탑승 마감에서 거꾸로 계산해요.',
@@ -33,7 +34,7 @@
     busMin: '버스 {n}분', taxiMin: '택시 {n}분', shuttleMin: '셔틀 {n}분 (입력한 시간)', totalWalk: '전체 도보 {n}분 · {d}', ship: '배 {time}쯤 도착 예상', shipNote: '정류장에서 바로 출발할 때의 예상이에요. 탑승 마감 {d}', near: '{x} 근처 (예시)', stay: '머무는 시간 약 {n}분', story: '{x} (예시)', pick_old: '오래된 가게 (예시)', pick_hidden: '숨은 가게 (예시)', quietShop: '방문이 적은 편 (예시)', port: '제주항 →', tapdong: '탑동', gwandeok: '관덕정', chilseong: '칠성로', dongmun: '동문시장', sanji: '산지천', station: '정류장',
     nav: '길찾기', navMock: '시연용 안내예요. 실제 길안내는 연결되지 않았어요. {from} → {name}, 도보 약 {n}분',
     r_interest: '고른 관심사 {x}에 맞아요', r_pay: '{x} 결제 가능', r_refund: '환급 창구 방문을 고르셨어요', r_time: '남은 시간 안에 들를 수 있어요',
-    delayed: '20분 늦어졌어요. 방문한 곳은 그대로 두고 남은 코스만 다시 짰어요.', dropped: '빠진 곳: {x} — {why}',
+    delayed: '{n}분 늦어졌어요. 방문한 곳은 그대로 두고 남은 코스만 다시 짰어요.', dropped: '빠진 곳: {x} — {why}',
     drop_time: '넣으면 복귀 여유 30분에서 {n}분이 모자라요.', drop_closed: '오늘 휴무예요.', drop_cond: '고른 조건에 더는 맞지 않아요.', drop_swap: '남은 시간에 더 맞는 코스로 바꿨어요.',
     more: '한 곳 더 추가', moreHint: '시간이 남아요. 고르지 않은 종류에서 한 곳을 더 넣을 수 있어요.', moreAdded: '한 곳을 더 넣었어요: {name}',
     condDone: '고른 조건으로는 더 들를 곳이 없어요. 정류장으로 복귀하세요.',
@@ -60,8 +61,9 @@
     k_interest: '관심사', k_pay: '결제수단', k_refund: '환급 창구', k_early: '일찍 복귀'
   };
   const zh = {
+    asCustomer: '以游客身份开始', asOwner: '以店主身份开始', heroSmall: '为邮轮游客准备的济州老城区指南', hero1: '登船时间留有余地，', hero2: '小巷风景更近一步', welcomeNote: '无需登录的演示版。店铺和时间均为示例数据。',
     title: '물때타이머', tagline: '从登船时间倒推的小巷路线',
-    tabTourist: '游客页面', tabMerchant: '店主页面', delayBtn: '演示：延误20分钟', tightBtn: '演示：时间紧张',
+    delayBtn: '演示：延误{n}分钟', demoAsk: '要演示晚了多少分钟？', demoApply: '现在延误{n}分钟', demoHint: '生成路线后才能应用。',
     sample: '示例数据 · 虚构店名 · 演示时间从13:00开始', sampleLive: '示例数据 · 虚构店名 · 正在使用韩国实际时间',
     intro1: '符合剩余时间的路线', intro1d: '从登船截止时间倒推计算。',
     intro2: '提前查看付款方式和价格', intro2d: '到店之前就能看到。',
@@ -93,7 +95,7 @@
     busMin: '公交{n}分钟', taxiMin: '出租车{n}分钟', shuttleMin: '接驳车{n}分钟（您输入的时间）', totalWalk: '全程步行{n}分钟 · {d}', ship: '预计{time}左右到船', shipNote: '按到站后立即出发估算。登船截止 {d}', near: '{x}附近（示例）', stay: '停留约{n}分钟', story: '{x}（示例）', pick_old: '老店（示例）', pick_hidden: '隐藏小店（示例）', quietShop: '到访较少（示例）', port: '济州港 →', tapdong: '塔洞', gwandeok: '观德亭', chilseong: '七星路', dongmun: '东门市场', sanji: '山地川', station: '车站',
     nav: '导航', navMock: '这是演示提示，尚未接入真实导航。{from} → {name}，步行约{n}分钟',
     r_interest: '符合您选择的兴趣：{x}', r_pay: '可用{x}付款', r_refund: '您选择了去退税柜台', r_time: '剩余时间内可以到访',
-    delayed: '晚了20分钟。已到访的地方保留，只重排了剩余路线。', dropped: '已移除：{x}——{why}',
+    delayed: '晚了{n}分钟。已到访的地方保留，只重排了剩余路线。', dropped: '已移除：{x}——{why}',
     drop_time: '如果保留，30分钟的返回预留时间会少{n}分钟。', drop_closed: '今日休息。', drop_cond: '已不符合您选择的条件。', drop_swap: '已换成更适合剩余时间的路线。',
     more: '再加一站', moreHint: '还有时间。可以从您未选择的类别中再加一站。', moreAdded: '已再加一站：{name}',
     condDone: '按您选择的条件，没有更多可去的地方了。请返回车站。',
@@ -120,8 +122,9 @@
     k_interest: '兴趣', k_pay: '付款方式', k_refund: '退税柜台', k_early: '提前返回'
   };
   const en = {
+    asCustomer: 'Start as a visitor', asOwner: 'Start as a shop owner', heroSmall: 'Jeju old-town guide for cruise visitors', hero1: 'Keep time for your ship,', hero2: 'get closer to the alleys', welcomeNote: 'A demo with no login. All shops and times are sample data.',
     title: '물때타이머', tagline: 'Old-town walks planned back from your ship time',
-    tabTourist: 'Tourist', tabMerchant: 'Shop owner', delayBtn: 'Demo: 20 min late', tightBtn: 'Demo: tight schedule',
+    delayBtn: 'Demo: {n} min late', demoAsk: 'How late should the demo be?', demoApply: 'Run {n} min late now', demoHint: 'Available once your course is ready.',
     sample: 'Sample data · fictional shops · demo clock starts at 13:00', sampleLive: 'Sample data · fictional shops · using actual Korean time',
     intro1: 'A course that fits your time', intro1d: 'We count back from your boarding deadline.',
     intro2: 'Payment and prices up front', intro2d: 'Check them before you walk to a shop.',
@@ -153,7 +156,7 @@
     busMin: 'Bus {n} min', taxiMin: 'Taxi {n} min', shuttleMin: 'Shuttle {n} min (your entry)', totalWalk: 'Total walking {n} min · {d}', ship: 'At the ship around {time}', shipNote: 'Estimate if you leave the stop right away. Boarding deadline {d}', near: 'Near {x} (sample)', stay: 'about {n} min here', story: '{x} (sample)', pick_old: 'Long-running shop (sample)', pick_hidden: 'Hidden shop (sample)', quietShop: 'Fewer visitors (sample)', port: 'Jeju Port →', tapdong: 'Tapdong', gwandeok: 'Gwandeokjeong', chilseong: 'Chilseong-ro', dongmun: 'Dongmun Market', sanji: 'Sanjicheon', station: 'Shuttle stop',
     nav: 'Directions', navMock: 'Demo only. Real directions are not connected. {from} → {name}, about {n} min on foot',
     r_interest: 'Matches your interest: {x}', r_pay: 'Accepts {x}', r_refund: 'You asked for a tax refund stop', r_time: 'Fits in your remaining time',
-    delayed: 'You are 20 min late. Visited places stay; only the rest was re-planned.', dropped: 'Removed: {x} — {why}',
+    delayed: 'You are {n} min late. Visited places stay; only the rest was re-planned.', dropped: 'Removed: {x} — {why}',
     drop_time: 'keeping it would cut {n} min from your 30 spare minutes.', drop_closed: 'it is closed today.', drop_cond: 'it no longer fits your conditions.', drop_swap: 'replaced with a course that suits your remaining time better.',
     more: 'Add one more stop', moreHint: 'You have time left. You can add one stop from a category you did not choose.', moreAdded: 'Added one more stop: {name}',
     condDone: 'Nothing else fits your conditions. Please head back to the shuttle stop.',
@@ -180,8 +183,9 @@
     k_interest: 'Interests', k_pay: 'Payment', k_refund: 'Refund counter', k_early: 'Early return'
   };
   const ja = {
+    asCustomer: 'お客様として始める', asOwner: '店長として始める', heroSmall: 'クルーズ観光客のための済州旧市街ガイド', hero1: '船の時間には余裕を、', hero2: '路地はもっと近くに', welcomeNote: 'ログイン不要のデモです。お店と時間はすべてサンプルデータです。',
     title: '물때타이머', tagline: '船の時間から逆算する路地さんぽコース',
-    tabTourist: '観光客画面', tabMerchant: '店主画面', delayBtn: 'デモ：20分遅れ', tightBtn: 'デモ：時間に余裕なし',
+    delayBtn: 'デモ：{n}分遅れ', demoAsk: '何分遅れた状況でデモをしますか？', demoApply: '今すぐ{n}分遅らせる', demoHint: 'コースが出た後に適用できます。',
     sample: 'サンプルデータ · 架空の店名 · デモ時刻は13:00から', sampleLive: 'サンプルデータ · 架空の店名 · 実際の韓国時間を使用中',
     intro1: '残り時間に合うコース', intro1d: '乗船締切から逆算します。',
     intro2: '支払い方法と価格を事前に確認', intro2d: 'お店に行く前に見られます。',
@@ -213,7 +217,7 @@
     busMin: 'バス{n}分', taxiMin: 'タクシー{n}分', shuttleMin: 'シャトル{n}分（入力した時間）', totalWalk: '徒歩合計{n}分 · {d}', ship: '船に{time}ごろ到着見込み', shipNote: '乗り場をすぐに出た場合の目安です。乗船締切 {d}', near: '{x}付近（例）', stay: '滞在 約{n}分', story: '{x}（例）', pick_old: '長く続くお店（例）', pick_hidden: '隠れたお店（例）', quietShop: '訪問が少なめ（例）', port: '済州港 →', tapdong: '塔洞', gwandeok: '観徳亭', chilseong: '七星路', dongmun: '東門市場', sanji: '山地川', station: 'シャトル乗り場',
     nav: '道案内', navMock: 'デモ用の案内です。実際の道案内にはつながっていません。{from} → {name}、徒歩約{n}分',
     r_interest: '選んだ興味に合います：{x}', r_pay: '{x}で支払えます', r_refund: '払い戻しカウンターへの立ち寄りを選びました', r_time: '残り時間内に寄れます',
-    delayed: '20分遅れました。訪問済みの場所はそのままで、残りのコースだけ組み直しました。', dropped: '外した場所：{x} — {why}',
+    delayed: '{n}分遅れました。訪問済みの場所はそのままで、残りのコースだけ組み直しました。', dropped: '外した場所：{x} — {why}',
     drop_time: '入れると戻りの余裕30分から{n}分足りなくなります。', drop_closed: '本日休業です。', drop_cond: '選んだ条件に合わなくなりました。', drop_swap: '残り時間により合うコースに変えました。',
     more: 'もう1か所追加', moreHint: '時間が残っています。選んでいない種類からもう1か所追加できます。', moreAdded: 'もう1か所追加しました：{name}',
     condDone: '選んだ条件で寄れる場所はもうありません。シャトル乗り場へ戻ってください。',

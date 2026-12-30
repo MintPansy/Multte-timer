@@ -27,6 +27,7 @@ function merchantView() {
     <input id="m-${key}${i}" data-field="${key}" data-i="${i}" value="${esc(d.menu[i][key])}" ${attrs} ${M.errors[key + i] ? `aria-invalid="true" aria-describedby="e-${key}${i}"` : ''}>${mErr(key + i)}</div>`;
   const big = (attr, on, label) => `<button class="wide ${on ? 'on' : ''}" ${attr} aria-pressed="${on}">${on ? '✓ ' : ''}${label}</button>`;
   return `<div lang="ko" class="merchant"><header><h1>${esc(BASE_A.name.ko)} 사장님</h1><p>확인 완료를 누르면 관광객 화면에 반영돼요</p></header>
+    <button data-act="home" style="margin-bottom:12px">← 처음 화면</button>
     <section class="card stack"><h2>오늘 영업</h2>${big('data-m="closed"', d.closed, '오늘 휴무')}
       <p class="muted">${d.closed ? '휴무로 표시하고 추천 코스에서 빼요.' : '영업 중으로 표시해요.'}</p></section>
     ${d.menu.map((m, i) => `<section class="card stack"><h2>메뉴 ${i + 1}</h2>
