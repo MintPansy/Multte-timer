@@ -175,7 +175,7 @@ const acts = {
 };
 
 const merchantActs = {
-  closed() { M.draft.closed = !M.draft.closed; },
+  closed() { M.draft.closed = !M.draft.closed; M.msg = ''; },
   confirm() {
     const { errors, value } = Merchant.validate(M.draft);
     M.errors = errors;
@@ -183,7 +183,7 @@ const merchantActs = {
     saved = value;
     const ok = Merchant.save(storage, value);
     M = newDraft();
-    M.msg = ok ? '저장했어요.' : '반영했지만 이 브라우저에 저장하지 못했어요. 새로고침하면 사라져요.';
+    M.msg = ok ? '확인 완료! 관광객 화면에 반영했어요.' : '반영했지만 이 브라우저에 저장하지 못했어요. 새로고침하면 사라져요.';
     storesChanged();
   },
   reset() {
@@ -205,7 +205,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
   const d = b.dataset, before = S.step + tab;
-  if (d.tab) tab = d.tab;
+  if (d.tab) { tab = d.tab; M.msg = ''; }
   else if (d.travel) S.travel = +d.travel;
   else if (d.clock) S.clock = d.clock;
   else if (d.opt) choose(d.q, d.opt);
@@ -214,12 +214,14 @@ document.addEventListener('click', e => {
   else if (d.nav) S.nav = S.nav === d.nav ? null : d.nav;
   else if (d.visit) visit(d.visit);
   else if (d.relax) { S.cond = d.relax.split(',').reduce(Planner.relax, S.cond); S.notice = [['changed']]; replan(true); }
+  else if (d.mpay) { const { pay } = M.draft; M.draft.pay = Merchant.PAYS.filter(p => (p === d.mpay) !== pay.includes(p)); M.msg = ''; }
   else if (d.m) merchantActs[d.m]();
   else if (d.act) acts[d.act]();
   else return;
   render();
   if (d.quick) return showLastMessage();
   if (d.edit) return $(`[data-q=${d.edit}]`).scrollIntoView({ block: 'center' });
+  if (d.mpay || d.m === 'closed') $(d.mpay ? `[data-mpay=${d.mpay}]` : '[data-m=closed]').focus();
   if (d.m === 'confirm') $('[aria-invalid=true]')?.focus();
   if (before !== S.step + tab || ['delay', 'recalc'].includes(d.act) || d.visit || d.relax) scrollTo(0, 0);
   if (S.step === 'chat' && tab === 'T' && !S.edit && !d.opt) scrollTo(0, document.body.scrollHeight);
@@ -231,6 +233,7 @@ document.addEventListener('input', e => {
     $('#usable').innerHTML = usableBox();
   }
   if (el.dataset.field) M.draft.menu[+el.dataset.i][el.dataset.field] = el.value;
+  if (el.dataset.field) { M.msg = ''; $('#mstatus').textContent = merchantStatus(); $('#zhnote' + el.dataset.i).textContent = zhNote(+el.dataset.i); }
 });
 document.addEventListener('submit', e => {
   e.preventDefault();
@@ -240,6 +243,13 @@ document.addEventListener('submit', e => {
   handle(Chat.parse(raw));
   render();
   showLastMessage();
+});
+// 다른 탭에서 사장님이 바꾼 내용도 반영한다.
+window.addEventListener('storage', e => {
+  if (e.key !== Merchant.KEY && e.key !== null) return;
+  saved = Merchant.load(storage, BASE_A);
+  storesChanged();
+  if (tab === 'T') render();
 });
 // 실제 시각을 쓸 때는 시간 표시만 새로 고친다.
 setInterval(() => {
