@@ -1,0 +1,140 @@
+/* 시간 계산과 코스 추천. 화면과 무관한 순수 함수만 둔다. 시각은 모두 0시부터의 분. */
+(function (root) {
+  const { HOME, REFUND } = typeof module !== 'undefined' ? require('./data.js') : root.Data;
+  const SPARE = 30;      // 코스가 끝난 뒤 반드시 남기는 여유
+  const MAX_STORES = 3;
+  const MAX_WALK = 25;   // '긴 도보'를 피할 때 남은 코스의 도보 합계 상한
+
+  const toMin = t => {
+    const m = /^(\d{2}):(\d{2})$/.exec(t || '');
+    return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : null;
+  };
+  const hm = m => {
+    const d = ((m % 1440) + 1440) % 1440;
+    return String(Math.floor(d / 60)).padStart(2, '0') + ':' + String(d % 60).padStart(2, '0');
+  };
+  const walk = (p, q) => Math.abs(p.x - q.x) + Math.abs(p.y - q.y);
+  const usable = (deadline, now, travel) => deadline - now - travel;
+
+  const emptyCond = () => ({ interest: [], pay: [], avoid: [], refund: false, early: 0, maxWalk: MAX_WALK, must: null });
+  // 셔틀 정류장에서 늦어도 출발해야 하는 시각
+  const leaveAt = (deadline, travel, cond) => deadline - travel - cond.early;
+
+  const eligible = (s, cond) => !s.closed
+    && (!cond.pay.length || s.pay.some(p => cond.pay.includes(p)))
+    && !s.tags.some(x => cond.avoid.includes(x))
+    && !(s.wait && cond.avoid.includes('crowd'));
+
+  const keyOf = route => route.filter(s => s !== REFUND).map(s => s.id).sort().join('');
+
+  /* ctx: { now, pos, leaveAt, stores, visited:[id], cond, prefer:[id], exclude:[key] }
+     방문한 곳은 다시 넣지 않고 pos에서 이어지는 나머지만 계획한다. */
+  function plan(ctx) {
+    const { cond } = ctx;
+    if (cond.must) {
+      const withMust = search(ctx, cond.must);
+      if (withMust) return withMust;
+    }
+    return search(ctx, null);
+  }
+
+  function search(ctx, must) {
+    const { now, pos, stores, visited, cond, prefer = [], exclude = [] } = ctx;
+    const budget = ctx.leaveAt - SPARE - now;
+    const pool = stores.filter(s => !visited.includes(s.id) && eligible(s, cond));
+    const seen = visited.filter(id => id !== REFUND.id);
+    const seenCats = stores.filter(s => seen.includes(s.id)).map(s => s.cat);
+    const slots = Math.max(must ? 1 : 0, MAX_STORES - seen.length);
+    const needRefund = cond.refund && !visited.includes(REFUND.id);
+    const avoidWalk = cond.avoid.includes('longwalk');
+    let best = null;
+
+    const consider = (route, count, walking, spent, last) => {
+      const back = walk(last, HOME), total = spent + back, allWalk = walking + back;
+      if (needRefund && !route.includes(REFUND)) return;
+      if (avoidWalk && allWalk > cond.maxWalk) return;
+      const picked = route.filter(s => s !== REFUND);
+      if (must && !picked.some(s => s.cat === must)) return;
+      if (exclude.includes(keyOf(route))) return;
+      const hits = picked.filter(s => cond.interest.includes(s.cat));
+      const newCats = new Set(hits.map(s => s.cat).filter(c => !seenCats.includes(c))).size;
+      const score = newCats * 100 + hits.length * 20 + count * 5
+        + picked.filter(s => prefer.includes(s.id)).length * 30
+        - allWalk * (avoidWalk ? 3 : 0.2) - (count ? 0 : 1000);
+      if (!best || score > best.score) best = { route, score, total, walking: allWalk, back, hits: hits.length };
+    };
+    const grow = (route, count, walking, spent, last) => {
+      if (route.length) consider(route, count, walking, spent, last);
+      const next = count < slots ? pool.filter(s => !route.includes(s)) : [];
+      if (needRefund && !route.includes(REFUND)) next.push(REFUND);
+      for (const s of next) {
+        const w = walk(last, s);
+        if (spent + w + s.stay + walk(s, HOME) > budget) continue;
+        grow([...route, s], count + (s === REFUND ? 0 : 1), walking + w, spent + w + s.stay, s);
+      }
+    };
+    grow([], 0, 0, 0, pos);
+    if (!best) return null;
+
+    let t = now, prev = pos;
+    const stops = best.route.map(s => {
+      const w = walk(prev, s), arrive = t + w, depart = arrive + s.stay;
+      t = depart; prev = s;
+      return { id: s.id, walk: w, arrive, depart, extra: s !== REFUND && cond.interest.length > 0 && !cond.interest.includes(s.cat) };
+    });
+    return {
+      stops, back: best.back, end: t + best.back, walking: best.walking, hits: best.hits,
+      storeCount: stops.filter(s => s.id !== REFUND.id).length, key: keyOf(best.route)
+    };
+  }
+
+  // 조건 하나를 푼 새 조건. key: 'pay' | 'refund' | 'early' | 'avoid:<항목>'
+  function relax(cond, key) {
+    const c = { ...cond };
+    if (key === 'pay') c.pay = [];
+    else if (key === 'refund') c.refund = false;
+    else if (key === 'early') c.early = 0;
+    else {
+      c.avoid = cond.avoid.filter(a => a !== key.slice(6));
+      if (key === 'avoid:longwalk') c.maxWalk = MAX_WALK;
+    }
+    return c;
+  }
+
+  /* 들를 가게가 없는 이유와, 하나만 풀어도 코스가 생기는 조건 목록.
+     why: 'filter' 조건에 맞는 가게 없음 / 'time' 시간 부족 / 'walk' 도보 제한 */
+  function diagnose(ctx) {
+    const { cond, pos } = ctx;
+    const works = c => {
+      const p = plan({ ...ctx, cond: c, leaveAt: ctx.leaveAt + cond.early - c.early, prefer: [], exclude: [] });
+      return !!p && p.storeCount > 0;
+    };
+    const keys = [];
+    if (cond.pay.length) keys.push('pay');
+    cond.avoid.forEach(a => keys.push('avoid:' + a));
+    if (cond.refund && !ctx.visited.includes(REFUND.id)) keys.push('refund');
+    if (cond.early) keys.push('early');
+    let options = keys.filter(k => works(relax(cond, k))).map(k => [k]);
+    if (!options.length && keys.length > 1 && works(keys.reduce(relax, cond))) options = [keys];
+
+    const budget = Math.max(0, ctx.leaveAt - SPARE - ctx.now);
+    const pool = ctx.stores.filter(s => !ctx.visited.includes(s.id) && eligible(s, cond));
+    const needRefund = cond.refund && !ctx.visited.includes(REFUND.id);
+    const need = Math.min(...pool.map(s => s.stay + (needRefund
+      ? REFUND.stay + walk(s, REFUND) + Math.min(walk(pos, s) + walk(REFUND, HOME), walk(pos, REFUND) + walk(s, HOME))
+      : walk(pos, s) + walk(s, HOME))));
+    const why = !pool.length ? 'filter' : need > budget ? 'time' : 'walk';
+    return { why, need: pool.length ? need : null, budget, options };
+  }
+
+  /* 여유 'ok' / 서두르기 'hurry' / 바로 복귀 'return'
+     지금 자리와 다음 가게 중 정류장에서 더 먼 쪽을 기준으로 보수적으로 본다. */
+  function status({ now, leaveAt, pos, next }) {
+    const home = Math.max(walk(pos, HOME), next ? walk(next, HOME) : 0);
+    const margin = leaveAt - SPARE - now - home;
+    return margin <= 0 ? 'return' : margin <= 30 ? 'hurry' : 'ok';
+  }
+
+  const api = { SPARE, MAX_STORES, MAX_WALK, toMin, hm, walk, usable, leaveAt, emptyCond, eligible, plan, relax, diagnose, status };
+  if (typeof module !== 'undefined') module.exports = api; else root.Planner = api;
+})(this);

@@ -1,0 +1,11 @@
+{
+  "name": "multte-timer-tests",
+  "private": true,
+  "scripts": {
+    "unit": "node --test planner.test.js merchant.test.js chat.test.js i18n.test.js",
+    "e2e": "node e2e.js"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.1"
+  }
+}
